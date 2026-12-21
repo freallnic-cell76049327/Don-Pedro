@@ -91,7 +91,7 @@ function pid(i){return S.p.filter(function(p){return p.id==i})[0]}
 function mesa(){return S.m.filter(function(m){return m.id==tid})[0]}
 function tot(m){return m.items.reduce(function(a,i){return a+i.q*i.pr},0)}
 function go(v){view=v;tid=null;render()}
-function open(id){tid=id;view='mesas';render()}
+function abrir(id){tid=id;view='mesas';render()}
 
 function render(){
   var h='';
@@ -101,7 +101,7 @@ function render(){
 }
 function vMesas(){
   var h='<h1>Don Pedro</h1><div class="mute" style="margin-bottom:8px">Toca una mesa para tomar el pedido</div><div class="grid">';
-  S.m.forEach(function(m){var t=tot(m);h+='<button class="mesa '+(m.items.length?'open':'')+'" onclick="open(\''+m.id+'\')"><b>'+esc(m.n)+'</b><span class="mute">'+(m.mesero?esc(m.mesero):'Sin mesero')+'</span><div style="color:var(--gold);font-weight:700">'+(t?money(t):'Libre')+'</div></button>'});
+  S.m.forEach(function(m){var t=tot(m);h+='<button class="mesa '+(m.items.length?'open':'')+'" onclick="abrir(\''+m.id+'\')"><b>'+esc(m.n)+'</b><span class="mute">'+(m.mesero?esc(m.mesero):'Sin mesero')+'</span><div style="color:var(--gold);font-weight:700">'+(t?money(t):'Libre')+'</div></button>'});
   return h+'</div><button class="btn sec" onclick="addMesa()">+ Agregar mesa</button>';
 }
 function addMesa(){var n=S.m.length+1;S.m.push({id:'m'+uid(),n:'Mesa '+n,mesero:'',items:[]});save();render()}
