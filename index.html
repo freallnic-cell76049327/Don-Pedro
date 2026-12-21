@@ -206,9 +206,25 @@ function vCaja(){
   ks.forEach(function(k){h+='<div class="card row"><span>'+esc(k)+'</span><b>'+money(bm[k])+'</b></div>'});
   h+='<h2>Más vendidos</h2>';
   Object.keys(bp).sort(function(a,b){return bp[b]-bp[a]}).slice(0,10).forEach(function(k){h+='<div class="card row"><span>'+esc(k)+'</span><b>'+bp[k]+'</b></div>'});
-  return h+'<button class="btn sec" onclick="expo()">Copiar ventas (respaldo)</button>';
+  h+='<h2>Cuentas de hoy</h2>';
+  if(!H.length)h+='<div class="mute">Sin cuentas cobradas.</div>';
+  H.slice().reverse().forEach(function(s){h+='<div class="card row"><div><b>'+esc(s.mesa)+'</b> <span class="mute">'+new Date(s.t).toLocaleTimeString('es-NI',{hour:'2-digit',minute:'2-digit'})+' · '+esc(s.mesero)+'</span></div><b>'+money(s.total)+'</b></div>'});
+  return h+'<h2>Respaldo</h2><div class="mute">Guarda tus datos fuera del celular. Si borras los datos del navegador o cambias de teléfono, sin respaldo se pierden.</div><button class="btn" onclick="csv()">Descargar ventas (Excel)</button><div class="mute">Una fila por producto vendido: fecha, hora, mesa, mesero, producto, cantidad, precio y subtotal.</div><button class="btn sec" onclick="respaldo()">Descargar respaldo completo</button><div class="mute">Ventas, productos, precios, meseros y conteo.</div><label class="btn sec" style="display:block;text-align:center">Restaurar respaldo<input type="file" accept=".json" style="display:none" onchange="restaurar(this)"></label>';
 }
-function expo(){var t=JSON.stringify(S.sales);if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){toast('Copiado')},function(){prompt('Copia:',t)});else prompt('Copia:',t)}
+function bajar(n,t,m){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},500);toast('Archivo descargado')}
+function fechaN(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function csv(){
+  if(!S.sales.length){toast('Aún no hay ventas');return}
+  var r=[['Fecha','Hora','Mesa','Mesero','Producto','Cantidad','Precio','Subtotal']];
+  S.sales.forEach(function(s){var d=new Date(s.t);s.items.forEach(function(i){r.push([d.toLocaleDateString('es-NI'),d.toLocaleTimeString('es-NI',{hour:'2-digit',minute:'2-digit'}),s.mesa,s.mesero,i.name,i.q,i.pr,i.q*i.pr])})});
+  bajar('ventas-donpedro-'+fechaN()+'.csv','\ufeff'+r.map(function(x){return x.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(',')}).join('\n'),'text/csv');
+}
+function respaldo(){bajar('respaldo-donpedro-'+fechaN()+'.json',JSON.stringify(S),'application/json')}
+function restaurar(inp){
+  var f=inp.files[0];if(!f)return;var r=new FileReader();
+  r.onload=function(){try{var d=JSON.parse(r.result);if(!d.p||!d.m)throw 0;if(!confirm('Esto reemplaza los datos actuales con el respaldo. ¿Continuar?'))return;S=d;save();render();toast('Respaldo restaurado')}catch(e){toast('Archivo no válido')}};
+  r.readAsText(f);
+}
 S=load();save();render();
 </script>
 <script>
