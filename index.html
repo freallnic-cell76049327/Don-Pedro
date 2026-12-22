@@ -52,6 +52,7 @@ nav button.on{color:#1b1305;background:var(--gold);font-weight:700}
 .hd{color:var(--mute);font-size:11px;text-align:center}
 .neg{color:var(--bad);font-weight:700}.pos{color:var(--ok);font-weight:700}
 .toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--gold);color:#1b1305;padding:9px 14px;border-radius:99px;font-size:14px;z-index:40}
+.inf{background:#fff;color:#111;padding:14px;border-radius:6px;font-size:13px}.inf table{width:100%;border-collapse:collapse}.inf td,.inf th{padding:4px 3px;border-bottom:1px dashed #999;text-align:left}.inf td:last-child,.inf th:last-child{text-align:right}
 @media print{body>*:not(#modal){display:none!important}.sheet{position:static;background:none}.sheet>div{background:none;padding:0;max-height:none}.noprint{display:none!important}.ticket{width:58mm;max-width:58mm;font-size:11px;margin:0;padding:2mm}}
 </style>
 </head>
@@ -117,7 +118,7 @@ function vMesa(){
   h+='</div></div><h2>Pedido</h2>';
   if(!m.items.length)h+='<div class="mute">A\u00fan no hay productos.</div>';
   m.items.forEach(function(i,x){h+='<div class="card"><div class="row"><div style="min-width:0"><div>'+esc(i.name)+(i.sent?' <span class="mute">\u00b7 en cocina</span>':'')+'</div><div class="mute">'+money(i.pr)+(i.note?' \u00b7 '+esc(i.note):'')+'</div></div><div class="q"><button onclick="qty('+x+',-1)">\u2212</button><b>'+i.q+'</b><button onclick="qty('+x+',1)">+</button><button onclick="note('+x+')">\u270e</button></div></div></div>'});
-  if(m.items.length){h+='<button class="btn sec" onclick="cocina()">Enviar a cocina</button><button class="btn" onclick="cuenta()">Ver cuenta y cobrar \u00b7 '+money(tot(m))+'</button>'}
+  if(m.items.length){h+='<button class="btn sec" onclick="cocina()">Enviar a cocina</button><button class="btn sec" onclick="cambiar()">Cambiar o juntar mesa</button><button class="btn" onclick="cuenta()">Ver cuenta y cobrar \u00b7 '+money(tot(m))+'</button>'}
   return h;
 }
 function setMesero(v){mesa().mesero=v;save();render()}
@@ -176,7 +177,24 @@ function wspTxt(m,title,items,t,pago){
 }
 function wspGo(t){window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank')}
 function wspC(){var m=mesa();wspGo(wspTxt(m,'CUENTA No. '+pad4(S.seq||1),m.items))}
-function wspS(i){var s=S.sales[i];wspGo(wspTxt({n:s.mesa,mesero:s.mesero=='Sin mesero'?'':s.mesero},'CUENTA No. '+pad4(s.n),s.items,s.t,payTxt(s)))}
+function wspS(i){var s=S.sales[i];wspGo(wspTxt({n:s.mesa,mesero:s.mesero=='Sin mesero'?'':s.mesero},'COPIA - CUENTA No. '+pad4(s.n),s.items,s.t,payTxt(s)))}
+function cambiar(){
+  var m=mesa();
+  document.getElementById('modal').innerHTML='<div class="sheet" onclick="closeM()"><div onclick="event.stopPropagation()"><h2>Pasar '+esc(m.n)+' a...</h2>'+S.m.filter(function(x){return x.id!=m.id}).map(function(x){return '<button class="pr" onclick="mover(\''+x.id+'\')"><span>'+esc(x.n)+'</span><b>'+(x.items.length?'ocupada: se juntan':'libre')+'</b></button>'}).join('')+'<button class="btn sec" onclick="closeM()">Cancelar</button></div></div>';
+}
+function mover(id){
+  var m=mesa(),t=S.m.filter(function(x){return x.id==id})[0];
+  if(t.items.length&&!confirm('Se juntar\u00e1n los pedidos de '+m.n+' con '+t.n+'. \u00bfContinuar?'))return;
+  m.items.forEach(function(i){t.items.push(i)});
+  if(!t.mesero)t.mesero=m.mesero;
+  m.items=[];m.mesero='';tid=t.id;save();closeM();render();toast('Pasado a '+t.n);
+}
+function payShort(s){var e=s.ef==null?s.total:s.ef,t=s.tj||0;return t==0?'Efectivo':e==0?'Tarjeta':'Mixto'}
+function informe(){
+  var d=new Date(),k=d.toDateString(),H=S.sales.filter(function(x){return new Date(x.t).toDateString()==k}),EF=0,TJ=0,T=0;
+  var rows=H.map(function(x){EF+=(x.ef==null?x.total:x.ef);TJ+=(x.tj||0);T+=x.total;return '<div class="t"><span>'+pad4(x.n)+' '+esc(x.mesa)+'</span><span>'+money(x.total)+'</span></div><div>&nbsp;&nbsp;'+esc(x.mesero)+' - '+payShort(x)+'</div>'}).join('');
+  document.getElementById('modal').innerHTML='<div class="sheet"><div><div class="ticket"><div style="text-align:center"><b>BAR Y RESTAURANTE DON PEDRO</b><br>INFORME DE VENTAS<br>'+d.toLocaleDateString('es-NI')+' '+d.toLocaleTimeString('es-NI',{hour:'2-digit',minute:'2-digit'})+'</div><hr>'+(rows||'Sin ventas hoy')+'<hr><div class="t"><span>Efectivo</span><span>'+money(EF)+'</span></div><div class="t"><span>Tarjeta</span><span>'+money(TJ)+'</span></div><div class="t"><b>TOTAL</b><b>'+money(T)+'</b></div><div>'+H.length+' cuentas</div></div><button class="btn noprint" onclick="window.print()">Imprimir informe</button><button class="btn sec noprint" onclick="closeM()">Cerrar</button></div></div>';
+}
 function verS(i){
   var s=S.sales[i],m={n:s.mesa,mesero:s.mesero=='Sin mesero'?'':s.mesero},ex='<div class="t"><span>Pago</span><span>'+payTxt(s)+'</span></div>';
   document.getElementById('modal').innerHTML='<div class="sheet"><div>'+ticket(m,'COPIA - CUENTA No. '+pad4(s.n),s.items,true,s.t,ex)+'<button class="btn noprint" onclick="window.print()">Reimprimir</button><button class="btn sec noprint" onclick="wspS('+i+')">Enviar por WhatsApp</button><button class="btn sec noprint" onclick="closeM()">Cerrar</button></div></div>';
@@ -239,7 +257,7 @@ function vCaja(){
   h+='<h2>Cuentas de hoy (toca para reimprimir)</h2>';
   if(!H.length)h+='<div class="mute">Sin cuentas cobradas.</div>';
   H.slice().reverse().forEach(function(s){h+='<button class="pr" onclick="verS('+S.sales.indexOf(s)+')"><div style="min-width:0"><b>No. '+pad4(s.n)+'</b> '+esc(s.mesa)+'<div class="mute">'+new Date(s.t).toLocaleTimeString('es-NI',{hour:'2-digit',minute:'2-digit'})+' \u00b7 '+esc(s.mesero)+' \u00b7 '+payTxt(s)+'</div></div><b>'+money(s.total)+'</b></button>'});
-  return h+'<h2>Respaldo</h2><div class="mute">Guarda tus datos fuera del celular. Si borras los datos del navegador o cambias de tel\u00e9fono, sin respaldo se pierden.</div><button class="btn" onclick="csv()">Descargar ventas (Excel)</button><div class="mute">Una fila por producto vendido: fecha, hora, mesa, mesero, producto, cantidad, precio y subtotal.</div><button class="btn sec" onclick="respaldo()">Descargar respaldo completo</button><div class="mute">Ventas, productos, precios, meseros y conteo.</div><label class="btn sec" style="display:block;text-align:center">Restaurar respaldo<input type="file" accept=".json" style="display:none" onchange="restaurar(this)"></label><h2>Empezar de cero</h2><div class="mute">Borra las ventas de prueba, reinicia la numeraci\u00f3n en 0001 y vac\u00eda el conteo y las mesas abiertas. No toca productos, precios ni meseros.</div><button class="btn sec" style="color:var(--bad);border-color:var(--bad)" onclick="limpiar()">Borrar ventas de prueba</button>';
+  return h+'<button class="btn" onclick="informe()">Informe de ventas de hoy (imprimir)</button><h2>Respaldo</h2><div class="mute">Guarda tus datos fuera del celular. Si borras los datos del navegador o cambias de tel\u00e9fono, sin respaldo se pierden.</div><button class="btn" onclick="csv()">Descargar ventas (Excel)</button><div class="mute">Una fila por producto vendido: fecha, hora, mesa, mesero, producto, cantidad, precio y subtotal.</div><button class="btn sec" onclick="respaldo()">Descargar respaldo completo</button><div class="mute">Ventas, productos, precios, meseros y conteo.</div><label class="btn sec" style="display:block;text-align:center">Restaurar respaldo<input type="file" accept=".json" style="display:none" onchange="restaurar(this)"></label><h2>Empezar de cero</h2><div class="mute">Borra las ventas de prueba, reinicia la numeraci\u00f3n en 0001 y vac\u00eda el conteo y las mesas abiertas. No toca productos, precios ni meseros.</div><button class="btn sec" style="color:var(--bad);border-color:var(--bad)" onclick="limpiar()">Borrar ventas de prueba</button>';
 }
 function limpiar(){
   if(!confirm('Se borrar\u00e1n TODAS las ventas, el conteo y los pedidos abiertos, y la numeraci\u00f3n volver\u00e1 a 0001. Productos, precios y meseros se conservan. \u00bfContinuar?'))return;
