@@ -1,4 +1,4 @@
-const CACHE = 'donpedro-v12';
+const CACHE = 'donpedro-v14';
 const ARCHIVOS = ['./', './index.html', './manifest.json', './dp-192.png', './dp-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS)));
