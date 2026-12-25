@@ -1,4 +1,4 @@
-const CACHE = 'donpedro-v23';
+const CACHE = 'donpedro-v25';
 const ASSETS = [
   './',
   './index.html',
