@@ -110,8 +110,9 @@ table.cnt td{padding:5px 2px;text-align:center;border-bottom:1px solid #241c15}
 <script>
 // === CONFIGURACIÓN: BAR Y RESTAURANTE DON PEDRO ===
 var CONFIG = {
-  key: 'donpedro_pos_v22',
+  key: 'donpedro_pos_v23',
   nombre: 'Bar y Restaurante Don Pedro',
+  pie: '¡Gracias por su Visita!',
   cocinaWa: '', // Opcional: '50588887777'
   duenoWa: '',  // Opcional: '50588887777'
   mesas: 15,
@@ -160,13 +161,14 @@ var DEF_PRODS = [
 
 function loadState(){
   try{
-    var s = JSON.parse(localStorage.getItem(CONFIG.key));
+    var s = JSON.parse(localStorage.getItem(CONFIG.key)) || JSON.parse(localStorage.getItem('donpedro_pos_v22'));
     if(s && s.prods && s.mesas) return s;
   }catch(e){}
   var mesas = [];
   for(var i=1;i<=CONFIG.mesas;i++) mesas.push({id:i, n:'Mesa '+i, mesero:'', items:[], sent:{}});
   return {
     inicioTurno: new Date().toLocaleString('es-NI'),
+    seq: 0,
     prods: DEF_PRODS.slice(),
     mesas: mesas,
     conteo: {},
@@ -179,11 +181,11 @@ var PROP_ON = false, PROP_PCT = 10;
 
 function save(){ localStorage.setItem(CONFIG.key, JSON.stringify(S)); }
 function fmt(n){ return 'C$' + Math.round(n||0).toLocaleString('es-NI'); }
+function num(n){ return Math.round(n||0).toLocaleString('es-NI'); }
 function getP(id){ return S.prods.find(function(p){return p.id===id}); }
 function mesa(){ return S.mesas.find(function(m){return m.id===CUR_MESA}); }
 function mesaTotal(m){ return (m.items||[]).reduce(function(a,i){return a + i.q*i.price}, 0); }
 
-// === AVISOS INTERNOS (REEMPLAZAN alert/confirm DEL NAVEGADOR) ===
 function mHead(titulo){
   return '<div class="hdr" style="margin-bottom:10px"><h3>'+titulo+'</h3><button class="btn sec sm noprint" onclick="closeM()">✕ Volver</button></div>';
 }
@@ -334,8 +336,8 @@ function markSent(){
   save(); closeM(); render();
 }
 function wspGo(text, phone){
-  var num = (phone||'').replace(/\D/g,'');
-  var url = 'https://wa.me/'+(num?num:'')+'?text='+encodeURIComponent(text);
+  var numP = (phone||'').replace(/\D/g,'');
+  var url = 'https://wa.me/'+(numP?numP:'')+'?text='+encodeURIComponent(text);
   window.open(url, '_blank');
 }
 function wspK(){
@@ -369,7 +371,7 @@ function doMover(){
   CUR_MESA = dst.id; save(); closeM(); render();
 }
 
-// === CUENTA Y COBRO (CON PROPINA + PAGO MIXTO) ===
+// === CUENTA Y COBRO ===
 function calcProp(sub){
   return PROP_ON ? Math.round(sub * (PROP_PCT / 100)) : 0;
 }
@@ -381,10 +383,13 @@ function openCuenta(){
   var prop = calcProp(sub), tot = sub + prop;
   var d = new Date();
   var txt = CONFIG.nombre.toUpperCase()+'\n'+m.n+(m.mesero?' · '+m.mesero:'')+'\n'+d.toLocaleDateString('es-NI')+' '+d.toLocaleTimeString('es-NI',{hour:'2-digit',minute:'2-digit'})+'\n--------------------------\n';
-  m.items.forEach(function(i){ txt += i.q+' x '+i.name+'  '+fmt(i.q*i.price)+'\n'; });
+  m.items.forEach(function(i, idx){
+    var imp = (idx === 0 ? fmt(i.q*i.price) : num(i.q*i.price));
+    txt += i.q+' x '+i.name+'  '+imp+'\n';
+  });
   txt += '--------------------------\nSUBTOTAL: '+fmt(sub)+'\n';
-  if(PROP_ON) txt += 'PROPINA ('+PROP_PCT+'%): '+fmt(prop)+'\n';
-  txt += 'TOTAL: '+fmt(tot);
+  if(PROP_ON) txt += 'PROPINA ('+PROP_PCT+'%): '+num(prop)+'\n';
+  txt += 'TOTAL: '+fmt(tot)+'\n\n'+CONFIG.pie;
 
   showM(mHead('Cuenta · '+m.n)+
     '<div class="row2 noprint" style="margin-bottom:8px">'+
@@ -407,10 +412,13 @@ function openCuenta(){
 function wspCuenta(){
   var m = mesa(), sub = mesaTotal(m), prop = calcProp(sub), tot = sub + prop;
   var L = ['*'+CONFIG.nombre+'*', m.n+(m.mesero?' - '+m.mesero:''), '------------------'];
-  m.items.forEach(function(i){ L.push(i.q+'x '+i.name+' = '+fmt(i.q*i.price)); });
+  m.items.forEach(function(i, idx){
+    var imp = (idx === 0 ? fmt(i.q*i.price) : num(i.q*i.price));
+    L.push(i.q+'x '+i.name+' = '+imp);
+  });
   L.push('------------------', 'Subtotal: '+fmt(sub));
-  if(PROP_ON) L.push('Propina ('+PROP_PCT+'%): '+fmt(prop));
-  L.push('*TOTAL: '+fmt(tot)+'*');
+  if(PROP_ON) L.push('Propina ('+PROP_PCT+'%): '+num(prop));
+  L.push('*TOTAL: '+fmt(tot)+'*', '', CONFIG.pie);
   wspGo(L.join('\n'), '');
 }
 
@@ -466,10 +474,6 @@ function cobrar(metodo, efVal, tjVal){
   PROP_ON = false;
   CUR_MESA = null; save(); closeM(); render();
 }
-  m.items = []; m.sent = {}; m.mesero = '';
-  PROP_ON = false;
-
-  CUR_MESA = null; save(); closeM(); render();}
 
 // === CONTEO FÍSICO CON CAJAS + SUELTAS, WHATSAPP Y EXCEL (.CSV) ===
 function soldUnits(pid){
@@ -624,6 +628,7 @@ function saveEditProd(id){
   p.u = parseInt(document.getElementById('epU').value,10)||1;
   save(); closeM(); render();
 }
+
 // === CAJA + MÁS VENDIDOS + REIMPRESIÓN + RESPALDO + EXCEL ===
 function vCaja(){
   var tot=0, ef=0, tj=0, prop=0;
@@ -653,7 +658,6 @@ function vCaja(){
       '</div>'+
     '</div>';
 
-  // Por mesero
   var msKeys = Object.keys(porMesero);
   if(msKeys.length){
     h += '<div class="card"><h2>Por mesero</h2>';
@@ -663,7 +667,6 @@ function vCaja(){
     h += '</div>';
   }
 
-  // Más vendidos
   var mvArr = Object.keys(masVend).map(function(k){ return {name:k, q:masVend[k]}; }).sort(function(a,b){ return b.q - a.q; });
   if(mvArr.length){
     h += '<div class="card"><h2>Más vendidos</h2>';
@@ -673,7 +676,6 @@ function vCaja(){
     h += '</div>';
   }
 
-  // Cuentas de hoy (toca para reimprimir)
   h += '<div class="card"><h2>Cuentas de hoy (toca para reimprimir)</h2>';
   if(!S.ventas.length){
     h += '<div class="muted">Sin cuentas cobradas todavía.</div>';
@@ -691,7 +693,6 @@ function vCaja(){
   }
   h += '</div>';
 
-  // Respaldo y Excel
   h += '<div class="card"><h2>Respaldo</h2>'+
     '<p class="muted" style="margin:0 0 10px">Guarda tus datos fuera del celular. Si borras los datos del navegador o cambias de teléfono, sin respaldo se pierden.</p>'+
     '<button class="btn" onclick="exportVentasCSV()">Descargar ventas (Excel)</button>'+
@@ -702,7 +703,6 @@ function vCaja(){
     '<input type="file" id="fileResp" accept=".json,application/json" style="display:none" onchange="restaurarRespaldo(this)">'+
   '</div>';
 
-  // Empezar de cero
   h += '<div class="card"><h2>Empezar de cero</h2>'+
     '<button class="btn bad" onclick="cerrarTurno()">Reiniciar ventas y conteo (Nuevo turno)</button>'+
   '</div>';
@@ -720,7 +720,7 @@ function reimprimirVenta(idx){
   });
   txt += '--------------------------\nSUBTOTAL: '+fmt(v.subtotal!==undefined?v.subtotal:v.total)+'\n';
   if(v.propina) txt += 'PROPINA: '+num(v.propina)+'\n';
-  txt += 'TOTAL: '+fmt(v.total)+'\nPAGO: '+v.metodo+'\n\n'+(CONFIG.pie||'¡Gracias por su Visita!');
+  txt += 'TOTAL: '+fmt(v.total)+'\nPAGO: '+v.metodo+'\n\n'+CONFIG.pie;
   showM(mHead('Reimprimir · '+(v.no?'No. '+v.no:'Cuenta'))+
     '<div class="pre-ticket">'+txt+'</div>'+
     '<button class="btn noprint" onclick="window.print()">Imprimir copia</button>');
@@ -765,7 +765,7 @@ function exportVentasCSV(){
   var blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'ventas_'+CONFIG.key+'_'+new Date().toISOString().slice(0,10)+'.csv';
+  a.download = 'ventas_donpedro_'+new Date().toISOString().slice(0,10)+'.csv';
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
 }
 
@@ -774,7 +774,7 @@ function descargarRespaldo(){
   var blob = new Blob([data], {type:'application/json'});
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'respaldo_'+CONFIG.key+'_'+new Date().toISOString().slice(0,10)+'.json';
+  a.download = 'respaldo_donpedro_'+new Date().toISOString().slice(0,10)+'.json';
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
 }
 
@@ -796,23 +796,6 @@ function restaurarRespaldo(input){
   input.value = '';
 }
 
-  var h = '<div class="top-sticky"><div class="hdr"><h1>Caja del turno</h1><span class="tot">'+fmt(tot)+'</span></div></div>'+
-    '<div class="card"><h2>Resumen</h2>'+
-      '<p>Cuentas cobradas: <strong>'+S.ventas.length+'</strong></p>'+
-      '<p>Efectivo: <strong>'+fmt(ef)+'</strong></p>'+
-      '<p>Tarjeta: <strong>'+fmt(tj)+'</strong></p>'+
-      '<p>Propinas incluidas: <strong>'+fmt(prop)+'</strong></p>'+
-      '<div class="row2" style="margin-top:10px">'+
-        '<button class="btn ok" onclick="wspCierre()">Enviar cierre por WhatsApp</button>'+
-        '<button class="btn bad" onclick="cerrarTurno()">Nuevo turno</button>'+
-      '</div>'+
-    '</div>';
-  S.ventas.slice().reverse().forEach(function(v){
-    var det = v.metodo==='Mixto' ? ('Mixto (Ef '+fmt(v.efectivo)+' / Tj '+fmt(v.tarjeta)+')') : v.metodo;
-    h += '<div class="card" style="padding:9px 10px;margin:6px 0"><strong>'+v.mesa+'</strong> · '+det+' <span style="float:right;color:var(--gold);font-weight:700">'+fmt(v.total)+'</span><div class="muted">'+v.fecha+(v.mesero?' · '+v.mesero:'')+(v.propina?' · Propina '+fmt(v.propina):'')+'</div></div>';
-  });
-  return h;
-}
 function wspCierre(){
   var tot=0, ef=0, tj=0, prop=0, difs=[];
   S.ventas.forEach(function(v){
@@ -834,8 +817,8 @@ function wspCierre(){
     '------------------',
     'Cuentas cobradas: '+S.ventas.length,
     'Efectivo: '+fmt(ef),
-    'Tarjeta: '+fmt(tj),
-    'Propinas: '+fmt(prop),
+    'Tarjeta: '+num(tj),
+    'Propinas: '+num(prop),
     '*TOTAL VENDIDO: '+fmt(tot)+'*'
   ];
   if(difs.length){
@@ -844,6 +827,7 @@ function wspCierre(){
   }
   wspGo(L.join('\n'), CONFIG.duenoWa);
 }
+
 function cerrarTurno(){
   showConfirm('Nuevo turno', '¿Reiniciar ventas y conteo para iniciar un nuevo turno?', function(){
     S.ventas = []; S.conteo = {}; S.inicioTurno = new Date().toLocaleString('es-NI');
