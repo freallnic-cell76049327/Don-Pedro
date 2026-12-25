@@ -811,7 +811,7 @@ function restaurarRespaldo(input){
     var det = v.metodo==='Mixto' ? ('Mixto (Ef '+fmt(v.efectivo)+' / Tj '+fmt(v.tarjeta)+')') : v.metodo;
     h += '<div class="card" style="padding:9px 10px;margin:6px 0"><strong>'+v.mesa+'</strong> · '+det+' <span style="float:right;color:var(--gold);font-weight:700">'+fmt(v.total)+'</span><div class="muted">'+v.fecha+(v.mesero?' · '+v.mesero:'')+(v.propina?' · Propina '+fmt(v.propina):'')+'</div></div>';
   });
-  return h
+  return h;
 }
 function wspCierre(){
   var tot=0, ef=0, tj=0, prop=0, difs=[];
