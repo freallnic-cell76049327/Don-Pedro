@@ -85,6 +85,12 @@ table.cnt td{padding:5px 2px;text-align:center;border-bottom:1px solid #241c15}
 .pre-ticket{background:#fff;color:#000;font-family:monospace;font-size:12px;padding:10px;border-radius:6px;white-space:pre-wrap;margin:8px 0;line-height:1.35}
 
 @media print{
+  #app,.noprint,.nav,.top-sticky{display:none!important}
+  body{background:#fff;color:#000}
+  .modal-bg{position:static;background:none;display:block!important}
+  .modal{border:0;padding:0;max-height:none;background:#fff;color:#000}
+  .pre-ticket{padding:0;font-size:12px}
+}
   .noprint,.nav,.top-sticky{display:none!important}
   body{background:#fff;color:#000}
   .modal-bg{position:static;background:none;display:block!important}
@@ -110,15 +116,17 @@ table.cnt td{padding:5px 2px;text-align:center;border-bottom:1px solid #241c15}
 <script>
 // === CONFIGURACIÓN: BAR Y RESTAURANTE DON PEDRO ===
 var CONFIG = {
-  key: 'donpedro_pos_v23',
+  key: 'donpedro_pos_v24', // o 'dugout_pos_v11'
   nombre: 'Bar y Restaurante Don Pedro',
   pie: '¡Gracias por su Visita!',
-  cocinaWa: '', // Opcional: '50588887777'
-  duenoWa: '',  // Opcional: '50588887777'
+  vence: '2027-01-25',     // <-- Fecha de corte (Año-Mes-Día)
+  avisoDias: 3,            // <-- Días antes para mostrar el aviso amarillo
+  contacto: '76049328',   // <-- Tu número para que te escriban a renovar
+  cocinaWa: '',
+  duenoWa: '',
   mesas: 15,
   meseros: ['Mesero 1', 'Mesero 2', 'Barra', 'Salón']
 };
-
 var CATS = [
   ['nac',  'Cervezas nacionales',      'Cerveza Nac.', 0, 1],
   ['intl', 'Cervezas internacionales', 'Cerveza Int.', 0, 1],
@@ -247,14 +255,15 @@ function confirmSrv(pid){
 function setMesero(val){ var m=mesa(); if(m){ m.mesero=val; save(); } }
 
 function render(){
+  if(!checkLicencia()) return;
   var app = document.getElementById('app');
-  if(VIEW==='mesas' && CUR_MESA){ app.innerHTML = vMesa(); return; }
-  if(VIEW==='mesas'){ app.innerHTML = vMesas(); return; }
-  if(VIEW==='conteo'){ app.innerHTML = vConteo(); return; }
-  if(VIEW==='productos'){ app.innerHTML = vProds(); return; }
-  if(VIEW==='caja'){ app.innerHTML = vCaja(); return; }
+  var aviso = window._avisoLicencia || '';
+  if(VIEW==='mesas' && CUR_MESA){ app.innerHTML = aviso + vMesa(); return; }
+  if(VIEW==='mesas'){ app.innerHTML = aviso + vMesas(); return; }
+  if(VIEW==='conteo'){ app.innerHTML = aviso + vConteo(); return; }
+  if(VIEW==='productos'){ app.innerHTML = aviso + vProds(); return; }
+  if(VIEW==='caja'){ app.innerHTML = aviso + vCaja(); return; }
 }
-
 function vMesas(){
   var openCount = S.mesas.filter(function(m){return mesaTotal(m)>0}).length;
   var h = '<div class="top-sticky"><div class="hdr"><h1>'+CONFIG.nombre+'</h1><span class="tot">'+openCount+' abiertas</span></div></div>';
@@ -840,6 +849,39 @@ function closeM(){ document.getElementById('modalBg').classList.remove('show'); 
 
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').catch(function(){});
+}// === CONTROL DE LICENCIA Y AVISO DE VENCIMIENTO ===
+function checkLicencia(){
+  if(!CONFIG.vence) return true;
+  var partes = CONFIG.vence.split('-');
+  var fechaVence = new Date(partes[0], partes[1]-1, partes[2], 23, 59, 59);
+  var ahora = new Date();
+  var diffMs = fechaVence - ahora;
+  var diasRestantes = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+
+  // Si ya venció: bloquea la pantalla completa
+  if(diffMs < 0){
+    var nav = document.getElementById('nav');
+    if(nav) nav.style.display = 'none';
+    document.getElementById('app').innerHTML =
+      '<div class="card" style="margin-top:40px;text-align:center;border-color:var(--bad)">'+
+        '<h2 style="color:var(--bad);font-size:20px;margin-bottom:10px">Licencia vencida</h2>'+
+        '<p style="line-height:1.5;margin:0 0 12px">El periodo de uso de <strong>'+CONFIG.nombre+'</strong> venció el <strong>'+CONFIG.vence+'</strong>.</p>'+
+        '<p class="muted" style="margin:0 0 16px">Tus datos y ventas siguen guardados en este dispositivo. Para reactivar el sistema, solicita la renovación.</p>'+
+        (CONFIG.contacto ? '<button class="btn ok" onclick="wspGo(\'Hola, quiero renovar la licencia de '+CONFIG.nombre+'\',\''+CONFIG.contacto+'\')">Renovar por WhatsApp</button>' : '')+
+      '</div>';
+    return false;
+  }
+
+  // Si faltan pocos días: prepara el aviso amarillo
+  window._avisoLicencia = '';
+  if(diasRestantes <= (CONFIG.avisoDias || 3)){
+    var txtDia = diasRestantes === 0 ? 'vence hoy' : (diasRestantes === 1 ? 'vence mañana' : 'vence en ' + diasRestantes + ' días');
+    window._avisoLicencia =
+      '<div class="noprint" style="background:#3a2d0a;border:1px solid var(--gold);color:var(--gold);padding:8px 10px;border-radius:10px;margin:6px 0;font-size:12px;text-align:center;font-weight:600">'+
+        '⚠️ Aviso: Tu licencia '+txtDia+' ('+CONFIG.vence+'). Contacta al '+CONFIG.contacto+' para renovar.'+
+      '</div>';
+  }
+  return true;
 }
 render();
 </script>
