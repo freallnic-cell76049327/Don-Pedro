@@ -304,7 +304,7 @@ function vMesas(){
          '<div class="mt">Quitar última</div>' +
        '</div>';
   h += '</div>';
-  return h;
+  return h
 }
 function agregarMesa(){
   var maxId = S.mesas.reduce(function(mx, m){ return Math.max(mx, m.id || 0); }, 0);
