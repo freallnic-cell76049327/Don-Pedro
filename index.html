@@ -283,8 +283,9 @@ function vMesas(){
   if(SOLO_ABIERTAS && !lista.length){
     h += '<div class="muted" style="grid-column:1/-1;text-align:center;padding:24px 0">No hay mesas abiertas ahorita.</div>';
   }
-  lista.forEach(function(m){
-  var h = '<div class="top-sticky"><div class="hdr"><h1>'+CONFIG.nombre+'</h1><span class="tot">'+openCount+' abiertas</span></div></div>';
+    lista.forEach(function(m){
+  var t = mesaTotal(m);
+    <div class="top-sticky"><div class="hdr"><h1>'+CONFIG.nombre+'</h1><span class="tot">'+openCount+' abiertas</span></div></div>';
   h += '<div class="grid-mesas">';
   S.mesas.forEach(function(m){
     var t = mesaTotal(m);
