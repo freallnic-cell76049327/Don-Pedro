@@ -97,7 +97,23 @@ body{background:#fff;color:#000}
 </head>
 <body>
 <div class="wrap" id="app"></div>
-
+<div class="fab-wrap noprint">
+  <div class="fab-menu" id="fabMenu">
+    <button class="fab-item" id="fabFiltro" onclick="fabAccion('abiertas')">Solo abiertas</button>
+    <button class="fab-item" onclick="fabAccion('mesa')">+ Nueva mesa</button>
+    <button class="fab-item" onclick="fabAccion('caja')">Ir a Caja</button>
+  </div>
+  <button class="fab-main" id="fabBtn" onclick="toggleFab()" aria-label="Menú rápido">
+    <div class="corcholata-tona">
+      <div class="c-dentado"></div>
+      <div class="c-centro">
+        <div class="c-marca">Toña</div>
+        <div class="c-sub">CERVEZA</div>
+        <div class="c-palmas">🌴🌴</div>
+      </div>
+    </div>
+  </button>
+</div>
 <nav class="nav noprint" id="nav">
 <button data-v="mesas" class="on" onclick="go('mesas')">Mesas</button>
 <button data-v="conteo" onclick="go('conteo')">Conteo</button>
@@ -129,7 +145,7 @@ var CONFIG = {
 key: 'donpedro_pos_v24', // o 'dugout_pos_v11'
 nombre: 'Bar y Restaurante Don Pedro',
 pie: '¡Gracias por su Visita!',
-vence: '2027-01-25',     // <-- Fecha de corte (Año-Mes-Día)
+vence: '2026-12-26',     // <-- Fecha de corte (Año-Mes-Día)
 avisoDias: 3,            // <-- Días antes para mostrar el aviso amarillo
 contacto: '76049328',   // <-- Tu número para que te escriban a renovar
 cocinaWa: '',
