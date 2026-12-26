@@ -130,6 +130,23 @@ body{background:#fff;color:#000}
     </div>
   </button>
 </div>
+  <div class="fab-wrap noprint">
+  <div class="fab-menu" id="fabMenu">
+    <button class="fab-item" id="fabFiltro" onclick="fabAccion('abiertas')">Solo abiertas</button>
+    <button class="fab-item" onclick="fabAccion('mesa')">+ Nueva mesa</button>
+    <button class="fab-item" onclick="fabAccion('caja')">Ir a Caja</button>
+  </div>
+  <button class="fab-main" id="fabBtn" onclick="toggleFab()" aria-label="Menú rápido">
+    <div class="corcholata-tona">
+      <div class="c-dentado"></div>
+      <div class="c-centro">
+        <div class="c-marca">Toña</div>
+        <div class="c-sub">CERVEZA</div>
+        <div class="c-palmas">🌴🌴</div>
+      </div>
+    </div>
+  </button>
+</div>
 <nav class="nav noprint" id="nav">
 <button data-v="mesas" class="on" onclick="go('mesas')">Mesas</button>
 <button data-v="conteo" onclick="go('conteo')">Conteo</button>
