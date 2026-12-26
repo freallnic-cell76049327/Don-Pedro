@@ -293,10 +293,16 @@ if(VIEW==='productos'){ app.innerHTML = aviso + vProds(); return; }
 if(VIEW==='caja'){ app.innerHTML = aviso + vCaja(); return; }
 }
 function vMesas(){
-var openCount = S.mesas.filter(function(m){return mesaTotal(m)>0}).length;
-var h = '<div class="top-sticky"><div class="hdr"><h1>'+CONFIG.nombre+'</h1><span class="tot">'+openCount+' abiertas</span></div></div>';
-h += '<div class="grid-mesas">';
-S.mesas.forEach(function(m){
+  var openCount = S.mesas.filter(function(m){return mesaTotal(m)>0}).length;
+  var lista = SOLO_ABIERTAS
+    ? S.mesas.filter(function(m){return mesaTotal(m)>0})
+    : S.mesas;
+  var h = '<div class="top-sticky"><div class="hdr"><h1>'+CONFIG.nombre+'</h1><span class="tot">'+openCount+' abiertas'+(SOLO_ABIERTAS?' · Filtro':'')+'</span></div></div>';
+  h += '<div class="grid-mesas">';
+  if(SOLO_ABIERTAS && !lista.length){
+    h += '<div class="muted" style="grid-column:1/-1;text-align:center;padding:24px 0">No hay mesas abiertas ahorita.</div>';
+  }
+  lista.forEach(function(m){S.mesas.forEach(function(m){
 var t = mesaTotal(m);
 h += '<div class="mesa-card '+(t>0?'open':'')+'" onclick="openMesa('+m.id+')">'+
 '<div class="mn">'+m.n+'</div>'+
