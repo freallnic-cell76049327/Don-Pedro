@@ -306,14 +306,18 @@ var val = parseFloat(document.getElementById('srvPr').value)||0;
 var m = mesa(), p = getP(pid);
 if(m && p && val>=0){ m.items.push({id:pid, name:p.name, price:val, q:1, note:''}); save(); }
 closeM(); render();
+}function setMesero(val){ var m=mesa(); if(m){ m.mesero=val; save(); } }
+function render(){
+  if(!checkLicencia()) return;
+  var app = document.getElementById('app');
+  var aviso = window._avisoLicencia || '';
+  if(VIEW==='mesas' && CUR_MESA){ app.innerHTML = aviso + vMesa(); return; }
+  if(VIEW==='mesas'){ app.innerHTML = aviso + vMesas(); return; }
+  if(VIEW==='conteo'){ app.innerHTML = aviso + vConteo(); return; }
+  if(VIEW==='productos'){ app.innerHTML = aviso + vProds(); return; }
+  if(VIEW==='caja'){ app.innerHTML = aviso + vCaja(); return; }
 }
-315    var aviso = window._avisoLicencia || '';
-316    if(VIEW==='mesas' && CUR_MESA){ app.innerHTML = aviso + vMesa(); return; }
-317    if(VIEW==='mesas'){ app.innerHTML = aviso + vMesas(); return; }
-318    if(VIEW==='conteo'){ app.innerHTML = aviso + vConteo(); return; }
-319    if(VIEW==='productos'){ app.innerHTML = aviso + vProds(); return; }
-320    if(VIEW==='caja'){ app.innerHTML = aviso + vCaja(); return; }
-321  }
+    
 
 
 function vMesas(){
