@@ -91,6 +91,22 @@ body{background:#fff;color:#000}
 .modal{border:0;padding:0;max-height:none;background:#fff;color:#000}
 .pre-ticket{padding:0;font-size:12px}
 }
+<
+/* === BOTÓN FLOTANTE: TAPA DE TOÑA === */
+.fab-wrap{position:fixed;right:16px;bottom:74px;z-index:40;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.fab-menu{display:none;flex-direction:column;align-items:flex-end;gap:8px}
+.fab-menu.open{display:flex}
+.fab-item{background:rgba(26,21,18,.95);color:#fff;border:1px solid var(--gold);border-radius:999px;padding:9px 15px;font-size:13px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.5);white-space:nowrap}
+.fab-item.active{background:var(--gold);color:var(--gold-tx)}
+.fab-main{width:56px;height:56px;border-radius:50%;border:none;background:transparent;padding:0;box-shadow:0 6px 16px rgba(0,0,0,.6);transition:transform .15s ease;outline:none}
+.fab-main:active{transform:scale(.92)}
+.fab-main.open{transform:rotate(15deg) scale(1.05)}
+.corcholata-tona{width:56px;height:56px;border-radius:50%;position:relative;background:radial-gradient(circle,#0e5a2b 55%,#053316 90%);border:2px solid #b8860b;display:flex;align-items:center;justify-content:center}
+.c-dentado{position:absolute;top:-3px;left:-3px;right:-3px;bottom:-3px;border-radius:50%;border:4px dashed #997000;opacity:.85}
+.c-centro{width:42px;height:42px;border-radius:50%;background:radial-gradient(circle,#fff 65%,#eaeaea 100%);border:1.5px solid #073b18;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 2px 4px rgba(0,0,0,.2)}
+.c-marca{font-family:'Brush Script MT',Georgia,cursive,serif;font-size:13px;font-weight:900;color:#c00000;margin-top:1px;line-height:1}
+.c-sub{font-size:5.5px;font-weight:800;color:#073b18;letter-spacing:.8px;line-height:1}
+.c-palmas{font-size:7px;margin-top:1px;line-height:1}>
 
 </style>
   
@@ -120,21 +136,6 @@ body{background:#fff;color:#000}
 <button data-v="productos" onclick="go('productos')">Productos</button>
 <button data-v="caja" onclick="go('caja')">Caja</button>
 </nav>
-/* === BOTÓN FLOTANTE: TAPA DE TOÑA === */
-.fab-wrap{position:fixed;right:16px;bottom:74px;z-index:40;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
-.fab-menu{display:none;flex-direction:column;align-items:flex-end;gap:8px}
-.fab-menu.open{display:flex}
-.fab-item{background:rgba(26,21,18,.95);color:#fff;border:1px solid var(--gold);border-radius:999px;padding:9px 15px;font-size:13px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.5);white-space:nowrap}
-.fab-item.active{background:var(--gold);color:var(--gold-tx)}
-.fab-main{width:56px;height:56px;border-radius:50%;border:none;background:transparent;padding:0;box-shadow:0 6px 16px rgba(0,0,0,.6);transition:transform .15s ease;outline:none}
-.fab-main:active{transform:scale(.92)}
-.fab-main.open{transform:rotate(15deg) scale(1.05)}
-.corcholata-tona{width:56px;height:56px;border-radius:50%;position:relative;background:radial-gradient(circle,#0e5a2b 55%,#053316 90%);border:2px solid #b8860b;display:flex;align-items:center;justify-content:center}
-.c-dentado{position:absolute;top:-3px;left:-3px;right:-3px;bottom:-3px;border-radius:50%;border:4px dashed #997000;opacity:.85}
-.c-centro{width:42px;height:42px;border-radius:50%;background:radial-gradient(circle,#fff 65%,#eaeaea 100%);border:1.5px solid #073b18;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 2px 4px rgba(0,0,0,.2)}
-.c-marca{font-family:'Brush Script MT',Georgia,cursive,serif;font-size:13px;font-weight:900;color:#c00000;margin-top:1px;line-height:1}
-.c-sub{font-size:5.5px;font-weight:800;color:#073b18;letter-spacing:.8px;line-height:1}
-.c-palmas{font-size:7px;margin-top:1px;line-height:1}
 <div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeM()">
 <div class="modal" id="modal"></div>
 </div>
