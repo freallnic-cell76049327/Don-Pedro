@@ -986,13 +986,15 @@ window._avisoLicencia =
 }
 return true;
 }
-  function toggleFab(force){
+ 
+<script function toggleFab(force){
   var m = document.getElementById('fabMenu');
   if(!m) return;
   if(typeof force === 'boolean') m.classList.toggle('open', force);
   else m.classList.toggle('open');
 }
-function toggleSoloAbiertas(){
+render();
+  function toggleSoloAbiertas(){
   SOLO_ABIERTAS = !SOLO_ABIERTAS;
   var b = document.getElementById('fabAbiertas');
   if(b){
@@ -1011,8 +1013,7 @@ function fabNuevaMesa(){
 function fabIrCaja(){
   toggleFab(false);
   go('caja');
-}
-render();
+}>
 </script>
 </body>
 </html>
