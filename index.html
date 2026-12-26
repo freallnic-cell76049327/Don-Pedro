@@ -320,16 +320,7 @@ if(VIEW==='productos'){ app.innerHTML = aviso + vProds(); return; }
 if(VIEW==='caja'){ app.innerHTML = aviso + vCaja(); return; }
 
 
-function render(){
-if(!checkLicencia()) return;
-var app = document.getElementById('app');
-var aviso = window._avisoLicencia || '';
-if(VIEW==='mesas' && CUR_MESA){ app.innerHTML = aviso + vMesa(); return; }
-if(VIEW==='mesas'){ app.innerHTML = aviso + vMesas(); return; }
-if(VIEW==='conteo'){ app.innerHTML = aviso + vConteo(); return; }
-if(VIEW==='productos'){ app.innerHTML = aviso + vProds(); return; }
-if(VIEW==='caja'){ app.innerHTML = aviso + vCaja(); return; }
-}
+function render()
 function vMesas(){
   var openCount = S.mesas.filter(function(m){return mesaTotal(m)>0}).length;
   var lista = SOLO_ABIERTAS
