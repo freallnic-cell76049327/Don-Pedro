@@ -986,6 +986,32 @@ window._avisoLicencia =
 }
 return true;
 }
+  function toggleFab(force){
+  var m = document.getElementById('fabMenu');
+  if(!m) return;
+  if(typeof force === 'boolean') m.classList.toggle('open', force);
+  else m.classList.toggle('open');
+}
+function toggleSoloAbiertas(){
+  SOLO_ABIERTAS = !SOLO_ABIERTAS;
+  var b = document.getElementById('fabAbiertas');
+  if(b){
+    b.classList.toggle('active', SOLO_ABIERTAS);
+    b.textContent = SOLO_ABIERTAS ? 'Ver todas' : 'Solo abiertas';
+  }
+  toggleFab(false);
+  VIEW = 'mesas'; CUR_MESA = null;
+  render();
+}
+function fabNuevaMesa(){
+  toggleFab(false);
+  VIEW = 'mesas'; CUR_MESA = null;
+  agregarMesa();
+}
+function fabIrCaja(){
+  toggleFab(false);
+  go('caja');
+}
 render();
 </script>
 </body>
