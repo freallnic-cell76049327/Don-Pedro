@@ -320,7 +320,7 @@ h += '<div class="mesa-card '+(t>0?'open':'')+'" onclick="openMesa('+m.id+')">'+
        '</div>';
 h += '</div>';
 return h;
-}
+
 function agregarMesa(){
   var maxId = S.mesas.reduce(function(mx, m){ return Math.max(mx, m.id || 0); }, 0);
   var nextId = maxId + 1;
