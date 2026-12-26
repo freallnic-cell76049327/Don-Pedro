@@ -269,6 +269,32 @@ function pendingKitchen(m){
     var diff = i.q - sent;
     if(diff > 0) out.push({id:i.id, name:i.name, q:diff, note:i.note||''});
   });
+  var SOLO_ABIERTAS = false;
+
+function toggleFab(){
+  document.getElementById('fabMenu').classList.toggle('open');
+  document.getElementById('fabBtn').classList.toggle('open');
+}
+function fabAccion(tipo){
+  toggleFab();
+  if(tipo==='abiertas'){
+    SOLO_ABIERTAS = !SOLO_ABIERTAS;
+    var btn = document.getElementById('fabFiltro');
+    if(btn){
+      btn.classList.toggle('active', SOLO_ABIERTAS);
+      btn.textContent = SOLO_ABIERTAS ? 'Ver todas' : 'Solo abiertas';
+    }
+    go('mesas');
+  }else if(tipo==='mesa'){
+    SOLO_ABIERTAS = false;
+    var b = document.getElementById('fabFiltro');
+    if(b){ b.classList.remove('active'); b.textContent = 'Solo abiertas'; }
+    VIEW = 'mesas'; CUR_MESA = null;
+    agregarMesa();
+  }else if(tipo==='caja'){
+    go('caja');
+  }
+}
   return out;
 }
 function addQty(pid, d){
