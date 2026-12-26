@@ -230,7 +230,7 @@ ventas: []
 }
 var S = loadState();
 var VIEW = 'mesas', CUR_MESA = null, CUR_CAT = 'nac', LASTK = [];
-var PROP_ON = false, PROP_PCT = 10;
+var PROP_ON = false, PROP_PCT = 10; SOLO_ABIERTAS = false;
 
 function save(){ localStorage.setItem(CONFIG.key, JSON.stringify(S)); }
 function fmt(n){ return 'C$' + Math.round(n||0).toLocaleString('es-NI'); }
