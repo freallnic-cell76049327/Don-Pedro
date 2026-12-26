@@ -211,15 +211,17 @@ render();
 function openMesa(id){ CUR_MESA = id; PROP_ON = false; render(); }
 
 function pendingKitchen(m){
-var out = [];
-(m.items||[]).forEach(function(i){
-var sent = (m.sent && m.sent[i.id]) || 0;
-var diff = i.q - sent;
-if(diff > 0) out.push({id:i.id, name:i.name, q:diff, note:i.note||''});
-});
-return out;
+  var soloCocina = ['taj', 'can', 'alas', 'pla'];
+  var out = [];
+  (m.items||[]).forEach(function(i){
+    var p = getP(i.id);
+    if(!p || soloCocina.indexOf(p.cat) === -1) return;
+    var sent = (m.sent && m.sent[i.id]) || 0;
+    var diff = i.q - sent;
+    if(diff > 0) out.push({id:i.id, name:i.name, q:diff, note:i.note||''});
+  });
+  return out;
 }
-
 function addQty(pid, d){
 var m = mesa(), p = getP(pid);
 if(!m || !p) return;
