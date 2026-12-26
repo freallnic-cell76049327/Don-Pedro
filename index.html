@@ -318,9 +318,8 @@ if(VIEW==='mesas'){ app.innerHTML = aviso + vMesas(); return; }
 if(VIEW==='conteo'){ app.innerHTML = aviso + vConteo(); return; }
 if(VIEW==='productos'){ app.innerHTML = aviso + vProds(); return; }
 if(VIEW==='caja'){ app.innerHTML = aviso + vCaja(); return; }
+}
 
-
-function render()
 function vMesas(){
   var openCount = S.mesas.filter(function(m){return mesaTotal(m)>0}).length;
   var lista = SOLO_ABIERTAS
