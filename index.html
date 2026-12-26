@@ -302,15 +302,15 @@ function vMesas(){
   if(SOLO_ABIERTAS && !lista.length){
     h += '<div class="muted" style="grid-column:1/-1;text-align:center;padding:24px 0">No hay mesas abiertas ahorita.</div>';
   }
-  lista.forEach(function(m){S.mesas.forEach(function(m){
-var t = mesaTotal(m);
-h += '<div class="mesa-card '+(t>0?'open':'')+'" onclick="openMesa('+m.id+')">'+
-'<div class="mn">'+m.n+'</div>'+
-'<div class="mt">'+(t>0?fmt(t):'Libre')+'</div>'+
-(m.mesero?'<div class="mm">'+m.mesero+'</div>':'')+
-'</div>';
-});
- h += '<div class="mesa-card" onclick="agregarMesa()" style="border-style:dashed;opacity:.9;display:flex;flex-direction:column;justify-content:center;align-items:center">' +
+  lista.forEach(function(m){
+    var t = mesaTotal(m);
+    h += '<div class="mesa-card '+(t>0?'open':'')+'" onclick="openMesa('+m.id+')">'+
+         '<div class="mn">'+m.n+'</div>'+
+         '<div class="mt">'+(t>0?fmt(t):'Libre')+'</div>'+
+         (m.mesero?'<div class="mm">'+m.mesero+'</div>':'')+
+         '</div>';
+  });
+  h += '<div class="mesa-card" onclick="agregarMesa()" style="border-style:dashed;opacity:.9;display:flex;flex-direction:column;justify-content:center;align-items:center">' +
          '<div class="mn" style="color:#f5b700">+ Mesa</div>' +
          '<div class="mt">Agregar</div>' +
        '</div>';
@@ -318,9 +318,9 @@ h += '<div class="mesa-card '+(t>0?'open':'')+'" onclick="openMesa('+m.id+')">'+
          '<div class="mn" style="color:#ef4444">− Mesa</div>' +
          '<div class="mt">Quitar última</div>' +
        '</div>';
-h += '</div>';
-return h;
-
+  h += '</div>';
+  return h;
+}
 function agregarMesa(){
   var maxId = S.mesas.reduce(function(mx, m){ return Math.max(mx, m.id || 0); }, 0);
   var nextId = maxId + 1;
