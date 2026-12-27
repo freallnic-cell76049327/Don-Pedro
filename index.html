@@ -1063,7 +1063,7 @@ function guardarCatalogoEnNube(listaProductos) {
 
 // 2. DESCARGAR / ESCUCHAR cambios del catálogo en tiempo real
 function cargarCatalogoDesdeNube(callbackAlRecibir) {
-  // ESCUCHAR cambios del catálogo desde Firebase en tiempo real
+ // ESCUCHAR cambios del catálogo desde Firebase en tiempo real
 refCatalogo.onSnapshot((doc) => {
   if (doc.exists && Array.isArray(doc.data().prods)) {
     const prodsNube = doc.data().prods;
