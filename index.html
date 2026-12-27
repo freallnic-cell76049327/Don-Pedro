@@ -220,6 +220,7 @@ var VIEW = 'mesas', CUR_MESA = null, CUR_CAT = 'nac', LASTK = [];
 var PROP_ON = false, PROP_PCT = 10; SOLO_ABIERTAS = false;
 
 function save(){ localStorage.setItem(CONFIG.key, JSON.stringify(S)); }
+  guardarCatalogoEnNube(S.prods); }
 function fmt(n){ return 'C$' + Math.round(n||0).toLocaleString('es-NI'); }
 function num(n){ return Math.round(n||0).toLocaleString('es-NI'); }
 function getP(id){ return S.prods.find(function(p){return p.id===id}); }
@@ -1043,7 +1044,39 @@ function fabIrCaja(){
     messagingSenderId: "610730783327",
     appId: "1:610730783327:web:f9a3aa11fca9f89f34a1ea"
   };
+// Referencia en la nube exclusiva para el catálogo de Don Pedro
+const refCatalogo = db.collection("bares").doc("don-pedro").collection("datos").doc("catalogo");
 
+// 1. SUBIR / GUARDAR el catálogo en Firebase
+function guardarCatalogoEnNube(listaProductos) {
+  refCatalogo.set({
+    productos: listaProductos,
+    actualizado: new Date().toISOString()
+  })
+  .then(() => {
+    console.log("Catálogo de Don Pedro guardado en la nube.");
+  })
+  .catch((error) => {
+    console.error("Error al guardar catálogo:", error);
+  });
+}
+
+// 2. DESCARGAR / ESCUCHAR cambios del catálogo en tiempo real
+function cargarCatalogoDesdeNube(callbackAlRecibir) {
+  refCatalogo.onSnapshot((doc) => {
+    if (doc.exists && doc.data().productos) {
+      const productosNube = doc.data().productos;
+      console.log("Catálogo actualizado desde la nube:", productosNube.length, "productos");
+      if (typeof callbackAlRecibir === "function") {
+        callbackAlRecibir(productosNube);
+      }
+    } else {
+      console.log("Aún no hay catálogo en Firebase para Don Pedro.");
+    }
+  }, (error) => {
+    console.error("Error al leer catálogo:", error);
+  });
+}
   // Inicializar Firebase y Firestore
   firebase.initializeApp(firebaseConfig);
   const db = firebase.firestore();
