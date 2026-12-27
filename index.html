@@ -1030,5 +1030,24 @@ function fabIrCaja(){
     } }
 
 </script>
+  <!-- Firebase SDK (compat) para usar directamente en HTML -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyCX1LMpfZH71AzY5dVGJCStWZ2dLSG9wQQ",
+    authDomain: "pos-bares-nicaragua.firebaseapp.com",
+    projectId: "pos-bares-nicaragua",
+    storageBucket: "pos-bares-nicaragua.firebasestorage.app",
+    messagingSenderId: "610730783327",
+    appId: "1:610730783327:web:f9a3aa11fca9f89f34a1ea"
+  };
+
+  // Inicializar Firebase y Firestore
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.firestore();
+  console.log("Firebase conectado a pos-bares-nicaragua");
+</script>
 </body>
 </html>
