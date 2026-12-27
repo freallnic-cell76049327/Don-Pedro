@@ -253,7 +253,8 @@ function pendingKitchen(m){
     var diff = i.q - sent;
     if(diff > 0) out.push({id:i.id, name:i.name, q:diff, note:i.note||''});
   });
-  var SOLO_ABIERTAS = false;
+
+  var SOLO_ABIERTAS = false});
   return out;
 }
 function addQty(pid, d){
