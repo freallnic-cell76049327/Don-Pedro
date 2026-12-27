@@ -1063,25 +1063,32 @@ function guardarCatalogoEnNube(listaProductos) {
 
 // 2. DESCARGAR / ESCUCHAR cambios del catálogo en tiempo real
 function cargarCatalogoDesdeNube(callbackAlRecibir) {
- // ESCUCHAR cambios del catálogo desde Firebase en tiempo real
-refCatalogo.onSnapshot((doc) => {
-  if (doc.exists && Array.isArray(doc.data().prods)) {
-    const prodsNube = doc.data().prods;
-    alert("Recibí de Firebase: " + prodsNube.length + " productos"); // <--- LÍNEA DE PRUEBA
-    var s = loadState();
-    s.prods = prodsNube;
-    localStorage.setItem(CONFIG.key, JSON.stringify(s));
-    if (typeof S !== "undefined") {
-      S.prods = prodsNube;
+ // Escuchar cambios del catálogo desde Firebase y forzar actualización en el cel
+function conectarCatalogoEnVivo() {
+  refCatalogo.onSnapshot((doc) => {
+    if (doc.exists && Array.isArray(doc.data().prods)) {
+      const prodsNube = doc.data().prods;
+      var s = loadState();
+      s.prods = prodsNube;
+      localStorage.setItem(CONFIG.key, JSON.stringify(s));
+      if (typeof S !== "undefined") {
+        S.prods = prodsNube;
+      }
+      if (typeof render === "function") {
+        render();
+      }
     }
-    if (typeof render === "function") {
-      render();
-    }
-  }
-}, (err) => {
-  alert("Error Firebase: " + err.message); // <--- LÍNEA DE PRUEBA
-});}
-  // Inicializar Firebase y Firestore
+  }, (err) => {
+    alert("Error leyendo Firebase: " + err.message);
+  });
+}
+
+// Esperar a que la página y la variable S ya estén listas
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", conectarCatalogoEnVivo);
+} else {
+  conectarCatalogoEnVivo();
+} // Inicializar Firebase y Firestore
   firebase.initializeApp(firebaseConfig);
   const db = firebase.firestore();
   const refCatalogo = db.collection("bares").doc("don-pedro").collection("datos").doc("catalogo");
