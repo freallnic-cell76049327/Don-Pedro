@@ -253,9 +253,8 @@ function pendingKitchen(m){
     var sent = (m.sent && m.sent[i.id]) || 0;
     var diff = i.q - sent;
     if(diff > 0) out.push({id:i.id, name:i.name, q:diff, note:i.note||''});
-  });
   
-  return out;
+    return out;
 }
 function addQty(pid, d){
 var m = mesa(), p = getP(pid);
