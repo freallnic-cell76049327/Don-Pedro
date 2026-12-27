@@ -219,7 +219,7 @@ var S = loadState();
 var VIEW = 'mesas', CUR_MESA = null, CUR_CAT = 'nac', LASTK = [];
 var PROP_ON = false, PROP_PCT = 10; SOLO_ABIERTAS = false;
 
-function save(){ localStorage.setItem(CONFIG.key, JSON.stringify(S)); }
+function save(){ localStorage.setItem(CONFIG.key, JSON.stringify(S)); 
   guardarCatalogoEnNube(S.prods); }
 function fmt(n){ return 'C$' + Math.round(n||0).toLocaleString('es-NI'); }
 function num(n){ return Math.round(n||0).toLocaleString('es-NI'); }
@@ -1045,7 +1045,7 @@ function fabIrCaja(){
     appId: "1:610730783327:web:f9a3aa11fca9f89f34a1ea"
   };
 // Referencia en la nube exclusiva para el catálogo de Don Pedro
-const refCatalogo = db.collection("bares").doc("don-pedro").collection("datos").doc("catalogo");
+
 
 // 1. SUBIR / GUARDAR el catálogo en Firebase
 function guardarCatalogoEnNube(listaProductos) {
@@ -1080,6 +1080,7 @@ function cargarCatalogoDesdeNube(callbackAlRecibir) {
   // Inicializar Firebase y Firestore
   firebase.initializeApp(firebaseConfig);
   const db = firebase.firestore();
+  const refCatalogo = db.collection("bares").doc("don-pedro").collection("datos").doc("catalogo");
   console.log("Firebase conectado a pos-bares-nicaragua");
 </script>
 </body>
