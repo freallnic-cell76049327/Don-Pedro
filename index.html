@@ -1063,19 +1063,26 @@ function guardarCatalogoEnNube(listaProductos) {
 
 // 2. DESCARGAR / ESCUCHAR cambios del catálogo en tiempo real
 function cargarCatalogoDesdeNube(callbackAlRecibir) {
-  refCatalogo.onSnapshot((doc) => {
-    if (doc.exists && doc.data().productos) {
-      const productosNube = doc.data().productos;
-      console.log("Catálogo actualizado desde la nube:", productosNube.length, "productos");
-      if (typeof callbackAlRecibir === "function") {
-        callbackAlRecibir(productosNube);
-      }
-    } else {
-      console.log("Aún no hay catálogo en Firebase para Don Pedro.");
+  // ESCUCHAR cambios del catálogo desde Firebase en tiempo real
+refCatalogo.onSnapshot((doc) => {
+  if (doc.exists && Array.isArray(doc.data().prods)) {
+    const prodsNube = doc.data().prods;
+    // 1. Actualiza la copia en localStorage
+    var s = loadState();
+    s.prods = prodsNube;
+    localStorage.setItem(CONFIG.key, JSON.stringify(s));
+    // 2. Actualiza la variable en memoria (S) y redibuja la pantalla
+    if (typeof S !== "undefined") {
+      S.prods = prodsNube;
     }
-  }, (error) => {
-    console.error("Error al leer catálogo:", error);
-  });
+    if (typeof render === "function") {
+      render();
+    }
+    console.log("Catálogo sincronizado en vivo:", prodsNube.length, "productos");
+  }
+}, (err) => {
+  console.error("Error al leer catálogo:", err);
+});
 }
   // Inicializar Firebase y Firestore
   firebase.initializeApp(firebaseConfig);
