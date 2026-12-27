@@ -292,7 +292,24 @@ it.q += d;
 if(it.q <= 0) m.items = m.items.filter(function(x){return x.id!==pid});
 save(); render();
 }
-
+function fabAccion(tipo){
+  toggleFab(false);
+  if(tipo === 'abiertas'){
+    SOLO_ABIERTAS = !SOLO_ABIERTAS;
+    var b = document.getElementById('fabAbiertas');
+    if(b){
+      b.classList.toggle('active', SOLO_ABIERTAS);
+      b.textContent = SOLO_ABIERTAS ? 'Ver todas' : 'Solo abiertas';
+    }
+    VIEW = 'mesas'; CUR_MESA = null;
+    render();
+  } else if(tipo === 'nueva'){
+    VIEW = 'mesas'; CUR_MESA = null;
+    agregarMesa();
+  } else if(tipo === 'caja'){
+    go('caja');
+  }
+}
 function openSrvPrice(p){
 showM(mHead(p.name+' · Precio')+
 '<label class="muted">Precio a cobrar (C$)</label>'+
