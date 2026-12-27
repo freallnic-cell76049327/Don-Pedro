@@ -1067,23 +1067,20 @@ function cargarCatalogoDesdeNube(callbackAlRecibir) {
 refCatalogo.onSnapshot((doc) => {
   if (doc.exists && Array.isArray(doc.data().prods)) {
     const prodsNube = doc.data().prods;
-    // 1. Actualiza la copia en localStorage
+    alert("Recibí de Firebase: " + prodsNube.length + " productos"); // <--- LÍNEA DE PRUEBA
     var s = loadState();
     s.prods = prodsNube;
     localStorage.setItem(CONFIG.key, JSON.stringify(s));
-    // 2. Actualiza la variable en memoria (S) y redibuja la pantalla
     if (typeof S !== "undefined") {
       S.prods = prodsNube;
     }
     if (typeof render === "function") {
       render();
     }
-    console.log("Catálogo sincronizado en vivo:", prodsNube.length, "productos");
   }
 }, (err) => {
-  console.error("Error al leer catálogo:", err);
-});
-}
+  alert("Error Firebase: " + err.message); // <--- LÍNEA DE PRUEBA
+});}
   // Inicializar Firebase y Firestore
   firebase.initializeApp(firebaseConfig);
   const db = firebase.firestore();
