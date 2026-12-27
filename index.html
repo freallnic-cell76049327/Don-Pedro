@@ -1050,7 +1050,7 @@ function fabIrCaja(){
 // 1. SUBIR / GUARDAR el catálogo en Firebase
 function guardarCatalogoEnNube(listaProductos) {
   refCatalogo.set({
-    productos: listaProductos,
+    prods: listaProductos,
     actualizado: new Date().toISOString()
   })
   .then(() => {
@@ -1061,8 +1061,6 @@ function guardarCatalogoEnNube(listaProductos) {
   });
 }
 
-// 2. DESCARGAR / ESCUCHAR cambios del catálogo en tiempo real
-function cargarCatalogoDesdeNube(callbackAlRecibir) {
  // Escuchar cambios del catálogo desde Firebase y forzar actualización en el cel
 function conectarCatalogoEnVivo() {
   refCatalogo.onSnapshot((doc) => {
@@ -1088,7 +1086,10 @@ if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", conectarCatalogoEnVivo);
 } else {
   conectarCatalogoEnVivo();
-} // Inicializar Firebase y Firestore
+} 
+ </html>
+
+  // Inicializar Firebase y Firestore
   firebase.initializeApp(firebaseConfig);
   const db = firebase.firestore();
   const refCatalogo = db.collection("bares").doc("don-pedro").collection("datos").doc("catalogo");
