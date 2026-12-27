@@ -1087,9 +1087,7 @@ if (document.readyState === "loading") {
 } else {
   conectarCatalogoEnVivo();
 } 
- </html>
-
-  // Inicializar Firebase y Firestore
+   // Inicializar Firebase y Firestore
   firebase.initializeApp(firebaseConfig);
   const db = firebase.firestore();
   const refCatalogo = db.collection("bares").doc("don-pedro").collection("datos").doc("catalogo");
