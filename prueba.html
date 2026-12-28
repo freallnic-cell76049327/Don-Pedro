@@ -1,1 +1,1624 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Machote Maestro POS Bares v1</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Firebase Compat SDK v10.12.2 -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b0f14;
+      color: #f3f4f6;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Scrollbars discretos */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #111827; }
+    ::-webkit-scrollbar-thumb { background: #374151; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #d97706; }
 
+    /* Estilos de impresión Ticket 58mm */
+    @media print {
+      body * { visibility: hidden !important; }
+      #ticketPrintArea, #ticketPrintArea * { visibility: visible !important; }
+      #ticketPrintArea {
+        position: fixed !important;
+        left: 0; top: 0;
+        width: 58mm !important;
+        background: #fff !important;
+        color: #000 !important;
+        font-family: monospace !important;
+        font-size: 11px !important;
+        padding: 4mm !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#0b0f14] text-gray-100">
+
+  <!-- ====================================================================== -->
+  <!-- ENCABEZADO SUPERIOR                                                    -->
+  <!-- ====================================================================== -->
+  <header class="sticky top-0 z-30 bg-[#111827]/95 backdrop-blur border-b border-amber-500/20 px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-gray-950 font-extrabold text-lg shadow-lg shadow-amber-500/20">
+          🍺
+        </div>
+        <div>
+          <h1 id="appBarName" class="text-base sm:text-lg font-extrabold text-white leading-tight">POS Bares</h1>
+          <div class="flex items-center gap-2 text-xs text-gray-400">
+            <span id="syncDot" class="inline-block w-2 h-2 rounded-full bg-gray-500"></span>
+            <span id="syncLabel">Conectando Firebase...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Navegación principal -->
+      <nav class="flex items-center gap-1 sm:gap-2 overflow-x-auto max-w-full py-1">
+        <button onclick="cambiarTab('mesas')" data-tab="mesas" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-amber-500 text-gray-950">
+          Mesas
+        </button>
+        <button onclick="cambiarTab('catalogo')" data-tab="catalogo" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-gray-800 text-gray-200 hover:bg-gray-700">
+          Catálogo
+        </button>
+        <button onclick="cambiarTab('inventario')" data-tab="inventario" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-gray-800 text-gray-200 hover:bg-gray-700">
+          Inventario
+        </button>
+        <button onclick="cambiarTab('caja')" data-tab="caja" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-gray-800 text-gray-200 hover:bg-gray-700">
+          Caja
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ====================================================================== -->
+  <!-- CONTENIDO PRINCIPAL                                                    -->
+  <!-- ====================================================================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5">
+
+    <!-- ==================== PESTAÑA: MESAS ==================== -->
+    <section id="tab-mesas" class="tab-panel">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-lg font-bold text-white">Control de Mesas</h2>
+          <p class="text-xs text-gray-400">Toca una mesa para abrirla, agregar pedidos, abonar o cobrar.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="agregarMesa()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-gray-950 font-bold text-xs sm:text-sm transition shadow">
+            + Agregar mesa
+          </button>
+          <button onclick="quitarMesa()" class="px-3 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-semibold text-xs sm:text-sm transition">
+            − Quitar última
+          </button>
+        </div>
+      </div>
+
+      <!-- Resumen rápido de mesas -->
+      <div class="grid grid-cols-3 gap-2 sm:gap-4 mb-4">
+        <div class="bg-[#111827] border border-gray-800 rounded-2xl p-3">
+          <p class="text-[11px] text-gray-400">Mesas abiertas</p>
+          <p id="statMesasAbiertas" class="text-lg sm:text-2xl font-extrabold text-amber-400">0</p>
+        </div>
+        <div class="bg-[#111827] border border-gray-800 rounded-2xl p-3">
+          <p class="text-[11px] text-gray-400">Saldo en mesas</p>
+          <p id="statSaldoMesas" class="text-lg sm:text-2xl font-extrabold text-white">C$ 0.00</p>
+        </div>
+        <div class="bg-[#111827] border border-gray-800 rounded-2xl p-3">
+          <p class="text-[11px] text-gray-400">Cobrado hoy</p>
+          <p id="statCobradoHoy" class="text-lg sm:text-2xl font-extrabold text-emerald-400">C$ 0.00</p>
+        </div>
+      </div>
+
+      <!-- Cuadrícula de mesas -->
+      <div id="gridMesas" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"></div>
+    </section>
+
+    <!-- ==================== PESTAÑA: CATÁLOGO Y CATEGORÍAS ==================== -->
+    <section id="tab-catalogo" class="tab-panel hidden space-y-6">
+      <!-- Gestión de Categorías -->
+      <div class="bg-[#111827] border border-gray-800 rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-white">Categorías del Menú</h2>
+            <p class="text-xs text-gray-400">Activa "Va a cocina" solo en comidas/bocas para que Licores y Cervezas no salgan en el ticket de cocina.</p>
+          </div>
+          <button onclick="abrirModalCategoria()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-gray-950 font-bold text-xs sm:text-sm transition">
+            + Nueva categoría
+          </button>
+        </div>
+        <div id="listaCategorias" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+      </div>
+
+      <!-- Gestión de Productos -->
+      <div class="bg-[#111827] border border-gray-800 rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-white">Productos y Precios</h2>
+            <p class="text-xs text-gray-400">Todo cambio se guarda en el dispositivo y se sincroniza al instante en Firebase.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="filtroCatCatalogo" onchange="renderCatalogo()" class="bg-gray-900 border border-gray-700 text-gray-100 rounded-xl px-3 py-2 text-xs sm:text-sm">
+              <option value="all">Todas las categorías</option>
+            </select>
+            <button onclick="abrirModalProducto()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-gray-950 font-bold text-xs sm:text-sm transition">
+              + Nuevo producto
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead>
+              <tr class="border-b border-gray-800 text-gray-400">
+                <th class="py-2 pr-3">Producto</th>
+                <th class="py-2 pr-3">Categoría</th>
+                <th class="py-2 pr-3 text-right">Precio</th>
+                <th class="py-2 pr-3 text-right">Stock</th>
+                <th class="py-2 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tablaProductos" class="divide-y divide-gray-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PESTAÑA: INVENTARIO ==================== -->
+    <section id="tab-inventario" class="tab-panel hidden">
+      <div class="bg-[#111827] border border-gray-800 rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-white">Inventario Físico (Cajas + Unidades)</h2>
+            <p class="text-xs text-gray-400">Se descuenta automáticamente al cobrar. Ajusta cajas y unidades sueltas aquí.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="exportarInventarioCSV()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm transition">
+              Exportar CSV (Excel)
+            </button>
+            <button onclick="compartirInventarioWhatsApp()" class="px-3 py-2 rounded-xl bg-green-700 hover:bg-green-600 text-white font-semibold text-xs sm:text-sm transition">
+              WhatsApp Inventario
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead>
+              <tr class="border-b border-gray-800 text-gray-400">
+                <th class="py-2 pr-3">Producto</th>
+                <th class="py-2 pr-3">Categoría</th>
+                <th class="py-2 pr-3 text-center">Und. / Caja</th>
+                <th class="py-2 pr-3 text-center">Cajas</th>
+                <th class="py-2 pr-3 text-center">Sueltas</th>
+                <th class="py-2 text-right">Total Und.</th>
+              </tr>
+            </thead>
+            <tbody id="tablaInventario" class="divide-y divide-gray-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PESTAÑA: CAJA / CIERRE ==================== -->
+    <section id="tab-caja" class="tab-panel hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-white">Caja y Cierre de Turno</h2>
+          <p class="text-xs text-gray-400">Resumen en tiempo real de cobros totales, abonos parciales, efectivo, tarjeta y propinas.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="exportarCajaCSV()" class="px-3 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-semibold text-xs sm:text-sm transition">
+            Exportar CSV
+          </button>
+          <button onclick="compartirResumenCajaWhatsApp()" class="px-3 py-2 rounded-xl bg-green-700 hover:bg-green-600 text-white font-semibold text-xs sm:text-sm transition">
+            WhatsApp Resumen
+          </button>
+          <button onclick="abrirModalCierreTurno()" class="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs sm:text-sm transition">
+            Cierre de turno
+          </button>
+        </div>
+      </div>
+
+      <!-- Tarjetas resumen de caja -->
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="bg-[#111827] border border-amber-500/30 rounded-2xl p-4">
+          <p class="text-xs text-gray-400">Total Ventas</p>
+          <p id="cajaTotalVentas" class="text-xl font-extrabold text-amber-400 mt-1">C$ 0.00</p>
+        </div>
+        <div class="bg-[#111827] border border-gray-800 rounded-2xl p-4">
+          <p class="text-xs text-gray-400">Efectivo</p>
+          <p id="cajaTotalEfectivo" class="text-xl font-extrabold text-emerald-400 mt-1">C$ 0.00</p>
+        </div>
+        <div class="bg-[#111827] border border-gray-800 rounded-2xl p-4">
+          <p class="text-xs text-gray-400">Tarjeta</p>
+          <p id="cajaTotalTarjeta" class="text-xl font-extrabold text-sky-400 mt-1">C$ 0.00</p>
+        </div>
+        <div class="bg-[#111827] border border-gray-800 rounded-2xl p-4">
+          <p class="text-xs text-gray-400">Propinas</p>
+          <p id="cajaTotalPropinas" class="text-xl font-extrabold text-purple-400 mt-1">C$ 0.00</p>
+        </div>
+        <div class="bg-[#111827] border border-gray-800 rounded-2xl p-4 col-span-2 lg:col-span-1">
+          <p class="text-xs text-gray-400">Abonos Parciales</p>
+          <p id="cajaTotalAbonos" class="text-xl font-extrabold text-orange-400 mt-1">C$ 0.00</p>
+        </div>
+      </div>
+
+      <!-- Historial de cobros -->
+      <div class="bg-[#111827] border border-gray-800 rounded-2xl p-4 sm:p-5">
+        <h3 class="text-base font-bold text-white mb-3">Historial de Cobros del Turno</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead>
+              <tr class="border-b border-gray-800 text-gray-400">
+                <th class="py-2 pr-3">Hora</th>
+                <th class="py-2 pr-3">Mesa</th>
+                <th class="py-2 pr-3">Tipo</th>
+                <th class="py-2 pr-3">Detalle</th>
+                <th class="py-2 pr-3 text-right">Efectivo</th>
+                <th class="py-2 pr-3 text-right">Tarjeta</th>
+                <th class="py-2 pr-3 text-right">Propina</th>
+                <th class="py-2 text-right">Total</th>
+              </tr>
+            </thead>
+            <tbody id="tablaCaja" class="divide-y divide-gray-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL: DETALLE DE MESA ABIERTA                                         -->
+  <!-- ====================================================================== -->
+  <div id="modalMesa" class="fixed inset-0 z-40 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-[#111827] border border-gray-700 rounded-2xl w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+      <!-- Header modal mesa -->
+      <div class="px-4 py-3 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2 bg-[#0f1620]">
+        <div>
+          <h3 id="modalMesaTitulo" class="text-lg font-extrabold text-amber-400">Mesa #1</h3>
+          <input id="inputClienteMesa" type="text" placeholder="Nombre de cliente o mesero..." onchange="actualizarClienteMesa()" class="mt-1 bg-gray-900 border border-gray-700 rounded-lg px-2.5 py-1 text-xs text-white w-56 focus:outline-none focus:border-amber-500" />
+        </div>
+        <button onclick="cerrarModal('modalMesa')" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold text-xs">
+          Cerrar ✕
+        </button>
+      </div>
+
+      <!-- Cuerpo dividido: Catálogo a la izquierda / Cuenta a la derecha -->
+      <div class="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-0">
+        <!-- Selector de productos -->
+        <div class="lg:col-span-7 p-3 sm:p-4 border-b lg:border-b-0 lg:border-r border-gray-800">
+          <div id="mesaFiltroCats" class="flex gap-1.5 overflow-x-auto pb-2 mb-3"></div>
+          <div id="mesaGridProds" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+        </div>
+
+        <!-- Cuenta de la mesa -->
+        <div class="lg:col-span-5 p-3 sm:p-4 flex flex-col justify-between bg-[#0e141c]">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h4 class="text-sm font-bold text-white">Consumo de la Mesa</h4>
+              <button onclick="generarComandaCocina()" class="px-2.5 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-500 text-white font-semibold text-xs transition">
+                🍳 Comanda Cocina
+              </button>
+            </div>
+            <div id="mesaListaItems" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+          </div>
+
+          <!-- Totales y botones estrella -->
+          <div class="mt-4 pt-3 border-t border-gray-800 space-y-2">
+            <div class="flex justify-between text-xs text-gray-400">
+              <span>Total consumo:</span>
+              <span id="mesaTotalConsumo">C$ 0.00</span>
+            </div>
+            <div class="flex justify-between text-xs text-emerald-400">
+              <span>Ya abonado / pagado:</span>
+              <span id="mesaTotalPagado">− C$ 0.00</span>
+            </div>
+            <div class="flex justify-between text-base font-extrabold text-amber-400">
+              <span>Saldo pendiente:</span>
+              <span id="mesaSaldoPendiente">C$ 0.00</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-2">
+              <button onclick="abrirModalAbono()" class="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs sm:text-sm transition">
+                💵 Abonar / Pagar parte
+              </button>
+              <button onclick="abrirModalCobroFinal()" class="py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-gray-950 font-extrabold text-xs sm:text-sm transition">
+                ✅ Cobrar y Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL: ABONOS Y PAGOS PARCIALES (FUNCIÓN ESTRELLA)                     -->
+  <!-- ====================================================================== -->
+  <div id="modalAbono" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-[#111827] border border-sky-500/40 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-sky-400">Abonar / Pagar Parte</h3>
+        <button onclick="cerrarModal('modalAbono')" class="text-gray-400 hover:text-white text-sm font-bold">✕</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-4">
+        <!-- Switch de modo -->
+        <div class="grid grid-cols-2 gap-2 bg-gray-900 p-1 rounded-xl">
+          <button id="btnModoItems" onclick="setModoAbono('items')" class="py-2 rounded-lg text-xs font-bold bg-sky-600 text-white transition">
+            Por productos (✓)
+          </button>
+          <button id="btnModoMonto" onclick="setModoAbono('monto')" class="py-2 rounded-lg text-xs font-bold text-gray-300 hover:text-white transition">
+            Por monto (C$)
+          </button>
+        </div>
+
+        <!-- Modo A: Seleccionar ítems -->
+        <div id="abonoPanelItems" class="space-y-2">
+          <p class="text-xs text-gray-400">Marca los productos que paga la persona que se retira. Se registrarán en Caja y la mesa seguirá abierta.</p>
+          <div id="abonoListaCheckboxes" class="space-y-2 max-h-56 overflow-y-auto"></div>
+          <div class="flex justify-between text-sm font-bold text-white pt-2 border-t border-gray-800">
+            <span>Subtotal seleccionado:</span>
+            <span id="abonoSubtotalItems" class="text-amber-400">C$ 0.00</span>
+          </div>
+        </div>
+
+        <!-- Modo B: Monto libre -->
+        <div id="abonoPanelMonto" class="hidden space-y-3">
+          <p class="text-xs text-gray-400">Ingresa el monto en córdobas que deja abonado a la cuenta.</p>
+          <div>
+            <label class="block text-xs text-gray-300 mb-1">Monto a abonar (C$)</label>
+            <input id="inputAbonoMonto" type="number" step="0.01" min="1" oninput="actualizarTotalAbono()" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-2 text-white font-bold text-lg focus:outline-none focus:border-sky-500" />
+          </div>
+        </div>
+
+        <!-- Datos de pago del abono -->
+        <div class="space-y-2 pt-2 border-t border-gray-800">
+          <div>
+            <label class="block text-xs text-gray-300 mb-1">Nota / Nombre (opcional)</label>
+            <input id="inputAbonoNota" type="text" placeholder="Ej: Amigo 1 - Cervezas" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs text-gray-300 mb-1">Propina</label>
+              <select id="selectAbonoPropina" onchange="actualizarTotalAbono()" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-2 text-xs text-white">
+                <option value="0">0% (Sin propina)</option>
+                <option value="10">10% Propina</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-gray-300 mb-1">Método de pago</label>
+              <select id="selectAbonoMetodo" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-2 text-xs text-white">
+                <option value="efectivo">Efectivo</option>
+                <option value="tarjeta">Tarjeta</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex justify-between text-base font-extrabold text-amber-400 pt-2">
+            <span>Total a cobrar ahora:</span>
+            <span id="abonoTotalFinal">C$ 0.00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-4 py-3 border-t border-gray-800 flex justify-end gap-2">
+        <button onclick="cerrarModal('modalAbono')" class="px-4 py-2 rounded-xl bg-gray-800 text-gray-300 text-xs font-semibold">Cancelar</button>
+        <button onclick="confirmarAbono()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">Registrar Pago Parcial</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL: COBRO FINAL Y CIERRE DE MESA                                    -->
+  <!-- ====================================================================== -->
+  <div id="modalCobroFinal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-[#111827] border border-amber-500/40 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-amber-400">Cobrar y Cerrar Mesa</h3>
+        <button onclick="cerrarModal('modalCobroFinal')" class="text-gray-400 hover:text-white text-sm font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div class="bg-gray-900 rounded-xl p-3 space-y-1 text-xs">
+          <div class="flex justify-between text-gray-400"><span>Saldo pendiente de mesa:</span><span id="cobroSaldoBase" class="text-white font-bold">C$ 0.00</span></div>
+          <div class="flex justify-between text-gray-400"><span>Propina:</span><span id="cobroPropinaMonto" class="text-purple-400 font-bold">C$ 0.00</span></div>
+          <div class="flex justify-between text-base font-extrabold text-amber-400 pt-1 border-t border-gray-800"><span>Total a cobrar:</span><span id="cobroTotalFinal">C$ 0.00</span></div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-gray-300 mb-1">Propina</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnPropina0" onclick="setPropinaCobro(0)" class="py-2 rounded-xl text-xs font-bold bg-amber-500 text-gray-950">0%</button>
+            <button id="btnPropina10" onclick="setPropinaCobro(10)" class="py-2 rounded-xl text-xs font-bold bg-gray-800 text-gray-300">10%</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs text-gray-300 mb-1">Efectivo (C$)</label>
+            <input id="inputCobroEfectivo" type="number" step="0.01" min="0" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-2 text-white font-bold text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-gray-300 mb-1">Tarjeta (C$)</label>
+            <input id="inputCobroTarjeta" type="number" step="0.01" min="0" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-2 text-white font-bold text-sm" />
+          </div>
+        </div>
+      </div>
+      <div class="px-4 py-3 border-t border-gray-800 flex justify-end gap-2">
+        <button onclick="cerrarModal('modalCobroFinal')" class="px-4 py-2 rounded-xl bg-gray-800 text-gray-300 text-xs font-semibold">Cancelar</button>
+        <button onclick="confirmarCobroFinal()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-gray-950 text-xs font-extrabold">Confirmar y Ticket</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL: TICKET 58MM / WHATSAPP / COMANDA                                -->
+  <!-- ====================================================================== -->
+  <div id="modalTicket" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-[#111827] border border-gray-700 rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-gray-800 flex items-center justify-between no-print">
+        <h3 id="modalTicketTitulo" class="text-sm font-bold text-amber-400">Ticket 58mm</h3>
+        <button onclick="cerrarModal('modalTicket')" class="text-gray-400 hover:text-white text-sm font-bold">✕</button>
+      </div>
+      <div class="p-4 max-h-[65vh] overflow-y-auto bg-white text-black">
+        <pre id="ticketPrintArea" class="font-mono text-xs whitespace-pre-wrap leading-relaxed"></pre>
+      </div>
+      <div class="px-4 py-3 border-t border-gray-800 flex flex-wrap justify-end gap-2 no-print">
+        <button onclick="copiarTicket()" class="px-3 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs font-semibold">Copiar</button>
+        <button onclick="enviarTicketWhatsApp()" class="px-3 py-2 rounded-xl bg-green-700 hover:bg-green-600 text-white text-xs font-semibold">WhatsApp</button>
+        <button onclick="window.print()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-gray-950 text-xs font-bold">Imprimir 58mm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL: CATEGORÍA (CREAR / EDITAR)                                      -->
+  <!-- ====================================================================== -->
+  <div id="modalCategoria" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-[#111827] border border-gray-700 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
+        <h3 id="modalCatTitulo" class="text-base font-bold text-amber-400">Nueva Categoría</h3>
+        <button onclick="cerrarModal('modalCategoria')" class="text-gray-400 hover:text-white text-sm font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <input type="hidden" id="catEditId" />
+        <div>
+          <label class="block text-xs text-gray-300 mb-1">Nombre de la categoría</label>
+          <input id="inputCatNombre" type="text" placeholder="Ej: Cervezas extranjeras, Cocteles..." class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white" />
+        </div>
+        <label class="flex items-center gap-3 p-3 rounded-xl bg-gray-900 border border-gray-800 cursor-pointer">
+          <input id="inputCatCocina" type="checkbox" class="w-4 h-4 accent-amber-500" />
+          <div>
+            <p class="text-xs font-bold text-white">¿Va a cocina?</p>
+            <p class="text-[11px] text-gray-400">Actívalo para comidas/bocas. Déjalo apagado para cervezas, licores o servicios.</p>
+          </div>
+        </label>
+      </div>
+      <div class="px-4 py-3 border-t border-gray-800 flex justify-end gap-2">
+        <button onclick="cerrarModal('modalCategoria')" class="px-4 py-2 rounded-xl bg-gray-800 text-gray-300 text-xs font-semibold">Cancelar</button>
+        <button onclick="guardarCategoria()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-gray-950 text-xs font-bold">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL: PRODUCTO (CREAR / EDITAR)                                       -->
+  <!-- ====================================================================== -->
+  <div id="modalProducto" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-[#111827] border border-gray-700 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
+        <h3 id="modalProdTitulo" class="text-base font-bold text-amber-400">Nuevo Producto</h3>
+        <button onclick="cerrarModal('modalProducto')" class="text-gray-400 hover:text-white text-sm font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <input type="hidden" id="prodEditId" />
+        <div>
+          <label class="block text-xs text-gray-300 mb-1">Nombre del producto</label>
+          <input id="inputProdNombre" type="text" placeholder="Ej: Toña, Flor de Caña 12 años..." class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-gray-300 mb-1">Precio (C$)</label>
+            <input id="inputProdPrecio" type="number" step="0.01" min="0" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs text-gray-300 mb-1">Categoría</label>
+            <select id="inputProdCat" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white"></select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-gray-300 mb-1">Stock inicial (Und.)</label>
+            <input id="inputProdStock" type="number" min="0" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs text-gray-300 mb-1">Unidades por caja</label>
+            <input id="inputProdUndCaja" type="number" min="1" value="24" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white" />
+          </div>
+        </div>
+      </div>
+      <div class="px-4 py-3 border-t border-gray-800 flex justify-end gap-2">
+        <button onclick="cerrarModal('modalProducto')" class="px-4 py-2 rounded-xl bg-gray-800 text-gray-300 text-xs font-semibold">Cancelar</button>
+        <button onclick="guardarProducto()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-gray-950 text-xs font-bold">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL: CONFIRMACIÓN (SIN USAR alert/confirm)                           -->
+  <!-- ====================================================================== -->
+  <div id="modalConfirm" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-[#111827] border border-gray-700 rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-2xl">
+      <h3 id="confirmTitulo" class="text-base font-bold text-white">Confirmar</h3>
+      <p id="confirmMensaje" class="text-xs text-gray-300 leading-relaxed"></p>
+      <div class="flex justify-end gap-2">
+        <button onclick="cerrarModal('modalConfirm')" class="px-4 py-2 rounded-xl bg-gray-800 text-gray-300 text-xs font-semibold">Cancelar</button>
+        <button id="btnConfirmOk" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICACIONES -->
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-amber-500 text-gray-950 font-bold text-xs shadow-xl"></div>
+
+  <!-- ====================================================================== -->
+  <!-- JAVASCRIPT: ZONA 1 (CONFIG) + ZONA 2 (MOTOR POS)                       -->
+  <!-- ====================================================================== -->
+  <script>
+    /* ======================================================================
+     * ZONA 1 — CONFIGURACIÓN DEL NEGOCIO (LO ÚNICO QUE CAMBIAS POR CLIENTE)
+     * ====================================================================== */
+    const CONFIG = {
+      barId: "don-pedro",                      // Para Dugout solo cambia a: "dugout"
+      nombre: "Bar y Restaurante Don Pedro",
+      key: "pos_don_pedro_v1",                 // Clave única en localStorage
+      mesas: 15,                               // Cantidad inicial de mesas
+      moneda: "C$",
+      pieTicket: "Gracias por preferirnos",
+      categoriasBase: [
+        { id: "cerv", nombre: "Cervezas nacionales", cocina: false },
+        { id: "lic",  nombre: "Licores", cocina: false },
+        { id: "com",  nombre: "Platos fuertes / Comidas", cocina: true },
+        { id: "srv",  nombre: "Servicios / Extras", cocina: false }
+      ]
+    };
+
+    // Configuración exacta de Firebase
+    const firebaseConfig = {
+      apiKey: "AIzaSyCX1LMpfZH71AzY5dVGJCStWZ2dLSG9wQQ",
+      authDomain: "pos-bares-nicaragua.firebaseapp.com",
+      projectId: "pos-bares-nicaragua",
+      storageBucket: "pos-bares-nicaragua.firebasestorage.app",
+      messagingSenderId: "610730783327",
+      appId: "1:610730783327:web:f9a3aa11fca9f89f34a1ea"
+    };
+
+    // Productos base realistas de Nicaragua (solo se cargan si el bar es nuevo)
+    const DEF_PRODS = [
+      { id: "p1",  nombre: "Toña",                   precio: 60,  cat: "cerv", stock: 120, undCaja: 24 },
+      { id: "p2",  nombre: "Victoria Frost",         precio: 65,  cat: "cerv", stock: 96,  undCaja: 24 },
+      { id: "p3",  nombre: "Victoria Clásica",       precio: 60,  cat: "cerv", stock: 96,  undCaja: 24 },
+      { id: "p4",  nombre: "Victoria Maestro",       precio: 75,  cat: "cerv", stock: 48,  undCaja: 24 },
+      { id: "p5",  nombre: "Flor de Caña (Trago)",   precio: 90,  cat: "lic",  stock: 30,  undCaja: 12 },
+      { id: "p6",  nombre: "Flor de Caña (Media)",   precio: 380, cat: "lic",  stock: 15,  undCaja: 12 },
+      { id: "p7",  nombre: "Flor de Caña (Litro)",   precio: 680, cat: "lic",  stock: 12,  undCaja: 12 },
+      { id: "p8",  nombre: "Tajadas con queso",      precio: 140, cat: "com",  stock: 40,  undCaja: 1  },
+      { id: "p9",  nombre: "Alitas (8 pcs)",         precio: 260, cat: "com",  stock: 30,  undCaja: 1  },
+      { id: "p10", nombre: "Fajitas de res",         precio: 320, cat: "com",  stock: 25,  undCaja: 1  },
+      { id: "p11", nombre: "Hielo extra",            precio: 40,  cat: "srv",  stock: 50,  undCaja: 1  },
+      { id: "p12", nombre: "Descorche",              precio: 150, cat: "srv",  stock: 99,  undCaja: 1  },
+      { id: "p13", nombre: "Empaque para llevar",    precio: 20,  cat: "srv",  stock: 100, undCaja: 1  },
+      { id: "p14", nombre: "Delivery",               precio: 60,  cat: "srv",  stock: 99,  undCaja: 1  }
+    ];
+
+    /* ======================================================================
+     * ZONA 2 — MOTOR POS ESTÁNDAR (S.prods, S.cats, S.mesas, S.ventas)
+     * ====================================================================== */
+    let db = null;
+    let refCatalogo = null;
+    let refCategorias = null;
+    let refMesas = null;
+    let refCaja = null;
+
+    // Estado único estandarizado
+    let S = {
+      cats: [],
+      prods: [],
+      mesas: [],
+      ventas: []
+    };
+
+    // Variables de UI
+    let mesaActivaId = null;
+    let mesaFiltroCat = "all";
+    let modoAbono = "items";
+    let propinaCobroPct = 0;
+
+    // Utilidades
+    const fmt = (n) => `${CONFIG.moneda} ${(Number(n) || 0).toFixed(2)}`;
+    const uid = (pref) => `${pref}_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add("hidden"), 2500);
+    }
+
+    function abrirModal(id) { document.getElementById(id).classList.remove("hidden"); }
+    function cerrarModal(id) { document.getElementById(id).classList.add("hidden"); }
+
+    function pedirConfirmacion(titulo, mensaje, onOk) {
+      document.getElementById("confirmTitulo").textContent = titulo;
+      document.getElementById("confirmMensaje").textContent = mensaje;
+      const btn = document.getElementById("btnConfirmOk");
+      btn.onclick = () => {
+        cerrarModal("modalConfirm");
+        onOk();
+      };
+      abrirModal("modalConfirm");
+    }
+
+    // Crear mesas iniciales limpias
+    function crearMesasBase(cantidad) {
+      const arr = [];
+      for (let i = 1; i <= cantidad; i++) {
+        arr.push({
+          id: i,
+          nombre: `Mesa ${i}`,
+          cliente: "",
+          items: [],
+          abonosMonto: 0,
+          abonosHistorial: []
+        });
+      }
+      return arr;
+    }
+
+    // Cargar estado local
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(CONFIG.key);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            cats: Array.isArray(parsed.cats) && parsed.cats.length ? parsed.cats : JSON.parse(JSON.stringify(CONFIG.categoriasBase)),
+            prods: Array.isArray(parsed.prods) && parsed.prods.length ? parsed.prods : JSON.parse(JSON.stringify(DEF_PRODS)),
+            mesas: Array.isArray(parsed.mesas) && parsed.mesas.length ? parsed.mesas : crearMesasBase(CONFIG.mesas),
+            ventas: Array.isArray(parsed.ventas) ? parsed.ventas : []
+          };
+        }
+      } catch (e) {
+        console.error("Error leyendo localStorage:", e);
+      }
+      return {
+        cats: JSON.parse(JSON.stringify(CONFIG.categoriasBase)),
+        prods: JSON.parse(JSON.stringify(DEF_PRODS)),
+        mesas: crearMesasBase(CONFIG.mesas),
+        ventas: []
+      };
+    }
+
+    function saveLocal() {
+      try {
+        localStorage.setItem(CONFIG.key, JSON.stringify(S));
+      } catch (e) {
+        console.error("Error guardando localStorage:", e);
+      }
+    }
+
+    // ======================================================================
+    // FIREBASE: CONEXIÓN Y SINCRONIZACIÓN EN TIEMPO REAL
+    // ======================================================================
+    function setSyncStatus(online, text) {
+      const dot = document.getElementById("syncDot");
+      const lbl = document.getElementById("syncLabel");
+      dot.className = `inline-block w-2 h-2 rounded-full ${online ? "bg-emerald-400" : "bg-amber-500"}`;
+      lbl.textContent = text;
+    }
+
+    function iniciarFirebase() {
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(firebaseConfig);
+        }
+        db = firebase.firestore();
+        const base = db.collection("bares").doc(CONFIG.barId).collection("datos");
+        refCatalogo   = base.doc("catalogo");
+        refCategorias = base.doc("categorias");
+        refMesas      = base.doc("mesas");
+        refCaja       = base.doc("caja");
+
+        // Escuchar catálogo
+        refCatalogo.onSnapshot((doc) => {
+          if (doc.exists && Array.isArray(doc.data().prods)) {
+            S.prods = doc.data().prods;
+            saveLocal();
+            renderAll();
+            setSyncStatus(true, `En vivo · ${CONFIG.barId}`);
+          }
+        }, (err) => {
+          console.error("Error catálogo:", err);
+          setSyncStatus(false, "Modo local (sin conexión)");
+        });
+
+        // Escuchar categorías
+        refCategorias.onSnapshot((doc) => {
+          if (doc.exists && Array.isArray(doc.data().cats)) {
+            S.cats = doc.data().cats;
+            saveLocal();
+            renderAll();
+          }
+        }, (err) => console.error("Error categorías:", err));
+
+        // Escuchar mesas
+        refMesas.onSnapshot((doc) => {
+          if (doc.exists && Array.isArray(doc.data().mesas)) {
+            S.mesas = doc.data().mesas;
+            saveLocal();
+            renderAll();
+            if (mesaActivaId !== null && !document.getElementById("modalMesa").classList.contains("hidden")) {
+              renderModalMesa();
+            }
+          }
+        }, (err) => console.error("Error mesas:", err));
+
+        // Escuchar caja
+        refCaja.onSnapshot((doc) => {
+          if (doc.exists && Array.isArray(doc.data().ventas)) {
+            S.ventas = doc.data().ventas;
+            saveLocal();
+            renderAll();
+          }
+        }, (err) => console.error("Error caja:", err));
+
+      } catch (e) {
+        console.error("No se pudo iniciar Firebase:", e);
+        setSyncStatus(false, "Modo local (sin conexión)");
+      }
+    }
+
+    function pushCatalogo() {
+      saveLocal();
+      if (refCatalogo) {
+        refCatalogo.set({ prods: S.prods, actualizado: new Date().toISOString() })
+          .catch((e) => console.error("Error subiendo catálogo:", e));
+      }
+    }
+
+    function pushCategorias() {
+      saveLocal();
+      if (refCategorias) {
+        refCategorias.set({ cats: S.cats, actualizado: new Date().toISOString() })
+          .catch((e) => console.error("Error subiendo categorías:", e));
+      }
+    }
+
+    function pushMesas() {
+      saveLocal();
+      if (refMesas) {
+        refMesas.set({ mesas: S.mesas, actualizado: new Date().toISOString() })
+          .catch((e) => console.error("Error subiendo mesas:", e));
+      }
+    }
+
+    function pushCaja() {
+      saveLocal();
+      if (refCaja) {
+        refCaja.set({ ventas: S.ventas, actualizado: new Date().toISOString() })
+          .catch((e) => console.error("Error subiendo caja:", e));
+      }
+    }
+
+    // ======================================================================
+    // NAVEGACIÓN ENTRE PESTAÑAS
+    // ======================================================================
+    function cambiarTab(nombre) {
+      document.querySelectorAll(".tab-panel").forEach((el) => el.classList.add("hidden"));
+      document.getElementById(`tab-${nombre}`).classList.remove("hidden");
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        if (btn.dataset.tab === nombre) {
+          btn.className = "tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-amber-500 text-gray-950";
+        } else {
+          btn.className = "tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-gray-800 text-gray-200 hover:bg-gray-700";
+        }
+      });
+      renderAll();
+    }
+
+    // ======================================================================
+    // CÁLCULOS DE MESA
+    // ======================================================================
+    function calcMesa(mesa) {
+      const totalConsumo = (mesa.items || []).reduce((acc, it) => acc + (it.precio * it.qty), 0);
+      const pagadoItems = (mesa.items || []).filter((it) => it.pagado).reduce((acc, it) => acc + (it.precio * it.qty), 0);
+      const totalPagado = pagadoItems + (Number(mesa.abonosMonto) || 0);
+      const saldoPendiente = Math.max(0, totalConsumo - totalPagado);
+      const abierta = (mesa.items || []).length > 0 || saldoPendiente > 0 || Boolean(mesa.cliente);
+      return { totalConsumo, pagadoItems, totalPagado, saldoPendiente, abierta };
+    }
+
+    function getCatNombre(catId) {
+      const c = S.cats.find((x) => x.id === catId);
+      return c ? c.nombre : "Sin categoría";
+    }
+
+    function catVaACocina(catId) {
+      const c = S.cats.find((x) => x.id === catId);
+      return c ? Boolean(c.cocina) : false;
+    }
+
+    // ======================================================================
+    // RENDERIZADO GENERAL
+    // ======================================================================
+    function renderAll() {
+      renderMesas();
+      renderCatalogo();
+      renderInventario();
+      renderCaja();
+    }
+
+    function renderMesas() {
+      const grid = document.getElementById("gridMesas");
+      let abiertas = 0;
+      let saldoTotal = 0;
+
+      grid.innerHTML = S.mesas.map((m) => {
+        const c = calcMesa(m);
+        if (c.abierta) { abiertas++; saldoTotal += c.saldoPendiente; }
+        const borderClass = c.abierta
+          ? "border-amber-500/70 bg-gradient-to-br from-[#1f1a10] to-[#111827]"
+          : "border-gray-800 bg-[#111827] hover:border-gray-600";
+        return `
+          <button onclick="abrirMesa(${m.id})" class="text-left rounded-2xl border p-4 transition active:scale-[0.98] ${borderClass}">
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-extrabold text-sm text-white">${m.nombre}</span>
+              <span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${c.abierta ? "bg-amber-500/20 text-amber-400" : "bg-gray-800 text-gray-400"}">
+                ${c.abierta ? "Abierta" : "Libre"}
+              </span>
+            </div>
+            <p class="text-xs text-gray-400 truncate">${m.cliente || (c.abierta ? `${m.items.length} ítem(s)` : "Disponible")}</p>
+            <p class="mt-2 text-lg font-extrabold ${c.saldoPendiente > 0 ? "text-amber-400" : "text-gray-500"}">${fmt(c.saldoPendiente)}</p>
+          </button>
+        `;
+      }).join("");
+
+      const cobradoHoy = S.ventas.reduce((acc, v) => acc + (Number(v.efectivo) || 0) + (Number(v.tarjeta) || 0), 0);
+      document.getElementById("statMesasAbiertas").textContent = abiertas;
+      document.getElementById("statSaldoMesas").textContent = fmt(saldoTotal);
+      document.getElementById("statCobradoHoy").textContent = fmt(cobradoHoy);
+    }
+
+    function agregarMesa() {
+      const nextId = S.mesas.length ? Math.max(...S.mesas.map((m) => m.id)) + 1 : 1;
+      S.mesas.push({ id: nextId, nombre: `Mesa ${nextId}`, cliente: "", items: [], abonosMonto: 0, abonosHistorial: [] });
+      pushMesas();
+      renderMesas();
+      showToast(`Mesa ${nextId} agregada`);
+    }
+
+    function quitarMesa() {
+      if (S.mesas.length <= 1) return showToast("Debe haber al menos 1 mesa");
+      const ultima = S.mesas[S.mesas.length - 1];
+      const c = calcMesa(ultima);
+      if (c.abierta) return showToast(`La ${ultima.nombre} está abierta, cóbrala primero`);
+      S.mesas.pop();
+      pushMesas();
+      renderMesas();
+      showToast(`${ultima.nombre} eliminada`);
+    }
+
+    // ======================================================================
+    // MODAL DE MESA ABIERTA
+    // ======================================================================
+    function abrirMesa(id) {
+      mesaActivaId = id;
+      mesaFiltroCat = "all";
+      renderModalMesa();
+      abrirModal("modalMesa");
+    }
+
+    function getMesaActiva() {
+      return S.mesas.find((m) => m.id === mesaActivaId);
+    }
+
+    function renderModalMesa() {
+      const mesa = getMesaActiva();
+      if (!mesa) return;
+      document.getElementById("modalMesaTitulo").textContent = mesa.nombre;
+      document.getElementById("inputClienteMesa").value = mesa.cliente || "";
+
+      // Filtros de categorías
+      const filtroDiv = document.getElementById("mesaFiltroCats");
+      filtroDiv.innerHTML = [
+        `<button onclick="setMesaFiltroCat('all')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold ${mesaFiltroCat === "all" ? "bg-amber-500 text-gray-950" : "bg-gray-800 text-gray-300"}">Todas</button>`,
+        ...S.cats.map((c) => `
+          <button onclick="setMesaFiltroCat('${c.id}')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold ${mesaFiltroCat === c.id ? "bg-amber-500 text-gray-950" : "bg-gray-800 text-gray-300"}">
+            ${c.nombre}
+          </button>
+        `)
+      ].join("");
+
+      // Grid productos
+      const prods = mesaFiltroCat === "all" ? S.prods : S.prods.filter((p) => p.cat === mesaFiltroCat);
+      document.getElementById("mesaGridProds").innerHTML = prods.map((p) => `
+        <button onclick="agregarItemAMesa('${p.id}')" class="bg-gray-900 hover:bg-gray-800 border border-gray-800 hover:border-amber-500/50 rounded-xl p-2.5 text-left transition active:scale-[0.97]">
+          <p class="text-xs font-bold text-white leading-tight">${p.nombre}</p>
+          <div class="flex items-center justify-between mt-1.5">
+            <span class="text-xs font-extrabold text-amber-400">${fmt(p.precio)}</span>
+            <span class="text-[10px] text-gray-500">Stk: ${p.stock}</span>
+          </div>
+        </button>
+      `).join("");
+
+      // Lista de ítems en mesa
+      const lista = document.getElementById("mesaListaItems");
+      if (!mesa.items.length) {
+        lista.innerHTML = `<p class="text-xs text-gray-500 py-4 text-center">Toca productos para agregarlos a esta mesa.</p>`;
+      } else {
+        lista.innerHTML = mesa.items.map((it) => `
+          <div class="flex items-center justify-between gap-2 p-2 rounded-xl border ${it.pagado ? "bg-emerald-950/30 border-emerald-700/40" : "bg-gray-900 border-gray-800"}">
+            <div class="min-w-0">
+              <p class="text-xs font-bold ${it.pagado ? "text-emerald-400 line-through" : "text-white"} truncate">${it.nombre}</p>
+              <p class="text-[11px] text-gray-400">${it.qty} × ${fmt(it.precio)} = <span class="text-white font-semibold">${fmt(it.qty * it.precio)}</span>
+                ${it.pagado ? `<span class="ml-1 text-[10px] font-bold text-emerald-400">PAGADO</span>` : ""}
+                ${it.enviadoCocina ? `<span class="ml-1 text-[10px] font-bold text-orange-400">COCINA ✓</span>` : ""}
+              </p>
+            </div>
+            ${it.pagado ? "" : `
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="cambiarQtyItem('${it.uid}', -1)" class="w-6 h-6 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs font-bold">−</button>
+                <button onclick="cambiarQtyItem('${it.uid}', 1)" class="w-6 h-6 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs font-bold">+</button>
+              </div>
+            `}
+          </div>
+        `).join("");
+      }
+
+      const calc = calcMesa(mesa);
+      document.getElementById("mesaTotalConsumo").textContent = fmt(calc.totalConsumo);
+      document.getElementById("mesaTotalPagado").textContent = `− ${fmt(calc.totalPagado)}`;
+      document.getElementById("mesaSaldoPendiente").textContent = fmt(calc.saldoPendiente);
+    }
+
+    function setMesaFiltroCat(catId) {
+      mesaFiltroCat = catId;
+      renderModalMesa();
+    }
+
+    function actualizarClienteMesa() {
+      const mesa = getMesaActiva();
+      if (!mesa) return;
+      mesa.cliente = document.getElementById("inputClienteMesa").value.trim();
+      pushMesas();
+      renderMesas();
+    }
+
+    function agregarItemAMesa(prodId) {
+      const mesa = getMesaActiva();
+      const prod = S.prods.find((p) => p.id === prodId);
+      if (!mesa || !prod) return;
+      // Si ya existe un ítem igual NO pagado y NO enviado a cocina, sumar cantidad
+      const existente = mesa.items.find((it) => it.prodId === prod.id && !it.pagado && !it.enviadoCocina);
+      if (existente) {
+        existente.qty += 1;
+      } else {
+        mesa.items.push({
+          uid: uid("it"),
+          prodId: prod.id,
+          nombre: prod.nombre,
+          precio: Number(prod.precio),
+          cat: prod.cat,
+          qty: 1,
+          pagado: false,
+          enviadoCocina: false
+        });
+      }
+      pushMesas();
+      renderModalMesa();
+      renderMesas();
+    }
+
+    function cambiarQtyItem(itemUid, delta) {
+      const mesa = getMesaActiva();
+      if (!mesa) return;
+      const idx = mesa.items.findIndex((it) => it.uid === itemUid);
+      if (idx === -1 || mesa.items[idx].pagado) return;
+      mesa.items[idx].qty += delta;
+      if (mesa.items[idx].qty <= 0) {
+        mesa.items.splice(idx, 1);
+      }
+      pushMesas();
+      renderModalMesa();
+      renderMesas();
+    }
+
+    // ======================================================================
+    // COMANDA DE COCINA (SOLO ITEMS NUEVOS CON cocina: true)
+    // ======================================================================
+    function generarComandaCocina() {
+      const mesa = getMesaActiva();
+      if (!mesa) return;
+      const pendientes = mesa.items.filter((it) => !it.pagado && !it.enviadoCocina && catVaACocina(it.cat));
+      if (!pendientes.length) {
+        return showToast("No hay ítems nuevos de cocina (Licores y Cervezas se omiten).");
+      }
+      pendientes.forEach((it) => { it.enviadoCocina = true; });
+      pushMesas();
+      renderModalMesa();
+
+      const hora = new Date().toLocaleTimeString("es-NI", { hour: "2-digit", minute: "2-digit" });
+      let txt = `*** COMANDA COCINA ***\n`;
+      txt += `${CONFIG.nombre}\n`;
+      txt += `${mesa.nombre}${mesa.cliente ? " - " + mesa.cliente : ""}\n`;
+      txt += `Hora: ${hora}\n`;
+      txt += `----------------------------\n`;
+      pendientes.forEach((it) => {
+        txt += `[ ] ${it.qty}x ${it.nombre}\n`;
+      });
+      txt += `----------------------------\n`;
+      mostrarTicket("Comanda de Cocina", txt);
+    }
+
+    // ======================================================================
+    // ABONOS Y PAGOS PARCIALES (FUNCIÓN ESTRELLA)
+    // ======================================================================
+    function abrirModalAbono() {
+      const mesa = getMesaActiva();
+      if (!mesa) return;
+      const calc = calcMesa(mesa);
+      if (calc.saldoPendiente <= 0) return showToast("Esta mesa no tiene saldo pendiente");
+
+      modoAbono = "items";
+      document.getElementById("inputAbonoNota").value = "";
+      document.getElementById("selectAbonoPropina").value = "0";
+      document.getElementById("selectAbonoMetodo").value = "efectivo";
+      document.getElementById("inputAbonoMonto").value = "";
+
+      const noPagados = mesa.items.filter((it) => !it.pagado);
+      const cont = document.getElementById("abonoListaCheckboxes");
+      cont.innerHTML = noPagados.length
+        ? noPagados.map((it) => `
+            <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-gray-900 border border-gray-800 cursor-pointer">
+              <div class="flex items-center gap-2">
+                <input type="checkbox" class="abono-chk w-4 h-4 accent-sky-500" data-uid="${it.uid}" data-subtotal="${it.qty * it.precio}" onchange="actualizarTotalAbono()" />
+                <div>
+                  <p class="text-xs font-bold text-white">${it.qty}x ${it.nombre}</p>
+                  <p class="text-[10px] text-gray-400">${fmt(it.precio)} c/u</p>
+                </div>
+              </div>
+              <span class="text-xs font-extrabold text-amber-400">${fmt(it.qty * it.precio)}</span>
+            </label>
+          `).join("")
+        : `<p class="text-xs text-gray-500">No hay productos pendientes de marcar.</p>`;
+
+      setModoAbono("items");
+      abrirModal("modalAbono");
+    }
+
+    function setModoAbono(modo) {
+      modoAbono = modo;
+      document.getElementById("abonoPanelItems").classList.toggle("hidden", modo !== "items");
+      document.getElementById("abonoPanelMonto").classList.toggle("hidden", modo !== "monto");
+      document.getElementById("btnModoItems").className = `py-2 rounded-lg text-xs font-bold transition ${modo === "items" ? "bg-sky-600 text-white" : "text-gray-300 hover:text-white"}`;
+      document.getElementById("btnModoMonto").className = `py-2 rounded-lg text-xs font-bold transition ${modo === "monto" ? "bg-sky-600 text-white" : "text-gray-300 hover:text-white"}`;
+      actualizarTotalAbono();
+    }
+
+    function actualizarTotalAbono() {
+      let base = 0;
+      if (modoAbono === "items") {
+        document.querySelectorAll(".abono-chk:checked").forEach((chk) => {
+          base += Number(chk.dataset.subtotal) || 0;
+        });
+        document.getElementById("abonoSubtotalItems").textContent = fmt(base);
+      } else {
+        base = Number(document.getElementById("inputAbonoMonto").value) || 0;
+      }
+      const pct = Number(document.getElementById("selectAbonoPropina").value) || 0;
+      const propina = base * (pct / 100);
+      document.getElementById("abonoTotalFinal").textContent = fmt(base + propina);
+    }
+
+    function descontarStockItem(prodId, qty) {
+      const p = S.prods.find((x) => x.id === prodId);
+      if (p) {
+        p.stock = Math.max(0, (Number(p.stock) || 0) - qty);
+      }
+    }
+
+    function confirmarAbono() {
+      const mesa = getMesaActiva();
+      if (!mesa) return;
+      const calc = calcMesa(mesa);
+      const nota = document.getElementById("inputAbonoNota").value.trim();
+      const pct = Number(document.getElementById("selectAbonoPropina").value) || 0;
+      const metodo = document.getElementById("selectAbonoMetodo").value;
+      const hora = new Date().toLocaleTimeString("es-NI", { hour: "2-digit", minute: "2-digit" });
+
+      let base = 0;
+      let detalle = "";
+      let itemsPagados = [];
+
+      if (modoAbono === "items") {
+        const chks = [...document.querySelectorAll(".abono-chk:checked")];
+        if (!chks.length) return showToast("Selecciona al menos un producto");
+        chks.forEach((chk) => {
+          const it = mesa.items.find((x) => x.uid === chk.dataset.uid);
+          if (it && !it.pagado) {
+            it.pagado = true;
+            base += it.qty * it.precio;
+            itemsPagados.push(`${it.qty}x ${it.nombre}`);
+            descontarStockItem(it.prodId, it.qty);
+          }
+        });
+        detalle = itemsPagados.join(", ") + (nota ? ` (${nota})` : "");
+      } else {
+        base = Number(document.getElementById("inputAbonoMonto").value) || 0;
+        if (base <= 0) return showToast("Ingresa un monto válido");
+        if (base > calc.saldoPendiente) return showToast("El abono supera el saldo pendiente");
+        mesa.abonosMonto = (Number(mesa.abonosMonto) || 0) + base;
+        detalle = `Abono en efectivo/tarjeta${nota ? " (" + nota + ")" : ""}`;
+      }
+
+      const propina = base * (pct / 100);
+      const total = base + propina;
+      const venta = {
+        id: uid("v"),
+        hora,
+        mesa: mesa.nombre,
+        tipo: "Abono parcial",
+        detalle,
+        efectivo: metodo === "efectivo" ? total : 0,
+        tarjeta: metodo === "tarjeta" ? total : 0,
+        propina
+      };
+
+      S.ventas.unshift(venta);
+      pushCatalogo();
+      pushMesas();
+      pushCaja();
+      cerrarModal("modalAbono");
+      renderModalMesa();
+      renderAll();
+
+      // Ticket rápido del abono
+      let txt = `${CONFIG.nombre}\n`;
+      txt += `RECIBO DE PAGO PARCIAL\n`;
+      txt += `${mesa.nombre} · ${hora}\n`;
+      txt += `----------------------------\n`;
+      txt += `${detalle}\n`;
+      txt += `Subtotal: ${fmt(base)}\n`;
+      if (propina > 0) txt += `Propina:  ${fmt(propina)}\n`;
+      txt += `PAGADO:   ${fmt(total)}\n`;
+      txt += `----------------------------\n`;
+      txt += `Saldo mesa: ${fmt(calcMesa(mesa).saldoPendiente)}\n`;
+      txt += `${CONFIG.pieTicket}`;
+      mostrarTicket("Ticket Pago Parcial", txt);
+    }
+
+    // ======================================================================
+    // COBRO FINAL Y CIERRE DE MESA
+    // ======================================================================
+    function abrirModalCobroFinal() {
+      const mesa = getMesaActiva();
+      if (!mesa) return;
+      propinaCobroPct = 0;
+      setPropinaCobro(0);
+      abrirModal("modalCobroFinal");
+    }
+
+    function setPropinaCobro(pct) {
+      const mesa = getMesaActiva();
+      if (!mesa) return;
+      propinaCobroPct = pct;
+      const calc = calcMesa(mesa);
+      const propina = calc.saldoPendiente * (pct / 100);
+      const total = calc.saldoPendiente + propina;
+
+      document.getElementById("cobroSaldoBase").textContent = fmt(calc.saldoPendiente);
+      document.getElementById("cobroPropinaMonto").textContent = fmt(propina);
+      document.getElementById("cobroTotalFinal").textContent = fmt(total);
+      document.getElementById("inputCobroEfectivo").value = total.toFixed(2);
+      document.getElementById("inputCobroTarjeta").value = "0.00";
+
+      document.getElementById("btnPropina0").className = `py-2 rounded-xl text-xs font-bold ${pct === 0 ? "bg-amber-500 text-gray-950" : "bg-gray-800 text-gray-300"}`;
+      document.getElementById("btnPropina10").className = `py-2 rounded-xl text-xs font-bold ${pct === 10 ? "bg-amber-500 text-gray-950" : "bg-gray-800 text-gray-300"}`;
+    }
+
+    function confirmarCobroFinal() {
+      const mesa = getMesaActiva();
+      if (!mesa) return;
+      const calc = calcMesa(mesa);
+      const propina = calc.saldoPendiente * (propinaCobroPct / 100);
+      const total = calc.saldoPendiente + propina;
+      const efectivo = Number(document.getElementById("inputCobroEfectivo").value) || 0;
+      const tarjeta = Number(document.getElementById("inputCobroTarjeta").value) || 0;
+
+      if (total > 0 && Math.abs((efectivo + tarjeta) - total) > 0.05) {
+        return showToast(`La suma Efectivo + Tarjeta debe ser ${fmt(total)}`);
+      }
+
+      // Descontar stock de ítems que aún no habían sido pagados en abonos
+      mesa.items.filter((it) => !it.pagado).forEach((it) => {
+        descontarStockItem(it.prodId, it.qty);
+      });
+
+      const hora = new Date().toLocaleTimeString("es-NI", { hour: "2-digit", minute: "2-digit" });
+      if (total > 0) {
+        S.ventas.unshift({
+          id: uid("v"),
+          hora,
+          mesa: mesa.nombre,
+          tipo: "Cierre mesa",
+          detalle: `${mesa.cliente ? mesa.cliente + " · " : ""}Saldo final`,
+          efectivo,
+          tarjeta,
+          propina
+        });
+      }
+
+      // Construir Ticket 58mm completo
+      let txt = `${CONFIG.nombre}\n`;
+      txt += `${mesa.nombre}${mesa.cliente ? " - " + mesa.cliente : ""}\n`;
+      txt += `Hora: ${hora}\n`;
+      txt += `----------------------------\n`;
+      mesa.items.forEach((it) => {
+        txt += `${it.qty}x ${it.nombre}  ${fmt(it.qty * it.precio)}${it.pagado ? " [P]" : ""}\n`;
+      });
+      txt += `----------------------------\n`;
+      txt += `Consumo total: ${fmt(calc.totalConsumo)}\n`;
+      if (calc.totalPagado > 0) txt += `Abonado prev.: -${fmt(calc.totalPagado)}\n`;
+      if (propina > 0) txt += `Propina (${propinaCobroPct}%): ${fmt(propina)}\n`;
+      txt += `TOTAL COBRADO: ${fmt(total)}\n`;
+      txt += `Efec: ${fmt(efectivo)} | Tarj: ${fmt(tarjeta)}\n`;
+      txt += `----------------------------\n`;
+      txt += `${CONFIG.pieTicket}`;
+
+      // Limpiar mesa
+      mesa.cliente = "";
+      mesa.items = [];
+      mesa.abonosMonto = 0;
+      mesa.abonosHistorial = [];
+
+      pushCatalogo();
+      pushMesas();
+      pushCaja();
+      cerrarModal("modalCobroFinal");
+      cerrarModal("modalMesa");
+      renderAll();
+      mostrarTicket("Ticket de Venta 58mm", txt);
+    }
+
+    // ======================================================================
+    // TICKET / WHATSAPP / COPIAR
+    // ======================================================================
+    function mostrarTicket(titulo, texto) {
+      document.getElementById("modalTicketTitulo").textContent = titulo;
+      document.getElementById("ticketPrintArea").textContent = texto;
+      abrirModal("modalTicket");
+    }
+
+    function copiarTicket() {
+      const txt = document.getElementById("ticketPrintArea").textContent;
+      const ta = document.createElement("textarea");
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showToast("Ticket copiado al portapapeles");
+    }
+
+    function enviarTicketWhatsApp() {
+      const txt = document.getElementById("ticketPrintArea").textContent;
+      window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank");
+    }
+
+    // ======================================================================
+    // CATÁLOGO Y CATEGORÍAS
+    // ======================================================================
+    function renderCatalogo() {
+      // Lista categorías
+      document.getElementById("listaCategorias").innerHTML = S.cats.map((c) => `
+        <div class="bg-gray-900 border border-gray-800 rounded-xl p-3 flex flex-col justify-between gap-2">
+          <div>
+            <p class="text-sm font-bold text-white">${c.nombre}</p>
+            <button onclick="toggleCocinaCat('${c.id}')" class="mt-1 text-[11px] px-2 py-0.5 rounded-full font-semibold ${c.cocina ? "bg-orange-500/20 text-orange-400" : "bg-gray-800 text-gray-400"}">
+              ${c.cocina ? "🍳 Va a cocina: SÍ" : "🍺 Va a cocina: NO"}
+            </button>
+          </div>
+          <div class="flex justify-end gap-2 pt-1 border-t border-gray-800/70">
+            <button onclick="abrirModalCategoria('${c.id}')" class="text-xs text-amber-400 hover:underline font-semibold">Editar</button>
+            <button onclick="eliminarCategoria('${c.id}')" class="text-xs text-red-400 hover:underline font-semibold">Eliminar</button>
+          </div>
+        </div>
+      `).join("");
+
+      // Select filtro
+      const selFiltro = document.getElementById("filtroCatCatalogo");
+      const valActual = selFiltro.value || "all";
+      selFiltro.innerHTML = `<option value="all">Todas las categorías</option>` +
+        S.cats.map((c) => `<option value="${c.id}">${c.nombre}</option>`).join("");
+      selFiltro.value = valActual;
+
+      // Tabla productos
+      const prods = valActual === "all" ? S.prods : S.prods.filter((p) => p.cat === valActual);
+      document.getElementById("tablaProductos").innerHTML = prods.map((p) => `
+        <tr class="hover:bg-gray-900/50">
+          <td class="py-2.5 pr-3 font-semibold text-white">${p.nombre}</td>
+          <td class="py-2.5 pr-3 text-gray-400">${getCatNombre(p.cat)}</td>
+          <td class="py-2.5 pr-3 text-right font-bold text-amber-400">${fmt(p.precio)}</td>
+          <td class="py-2.5 pr-3 text-right text-gray-300">${p.stock}</td>
+          <td class="py-2.5 text-right space-x-2">
+            <button onclick="abrirModalProducto('${p.id}')" class="text-amber-400 hover:underline font-semibold">Editar</button>
+            <button onclick="eliminarProducto('${p.id}')" class="text-red-400 hover:underline font-semibold">Eliminar</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function abrirModalCategoria(id = "") {
+      const cat = id ? S.cats.find((c) => c.id === id) : null;
+      document.getElementById("modalCatTitulo").textContent = cat ? "Editar Categoría" : "Nueva Categoría";
+      document.getElementById("catEditId").value = cat ? cat.id : "";
+      document.getElementById("inputCatNombre").value = cat ? cat.nombre : "";
+      document.getElementById("inputCatCocina").checked = cat ? Boolean(cat.cocina) : false;
+      abrirModal("modalCategoria");
+    }
+
+    function guardarCategoria() {
+      const id = document.getElementById("catEditId").value;
+      const nombre = document.getElementById("inputCatNombre").value.trim();
+      const cocina = document.getElementById("inputCatCocina").checked;
+      if (!nombre) return showToast("Escribe un nombre para la categoría");
+      if (id) {
+        const c = S.cats.find((x) => x.id === id);
+        if (c) { c.nombre = nombre; c.cocina = cocina; }
+      } else {
+        S.cats.push({ id: uid("cat"), nombre, cocina });
+      }
+      pushCategorias();
+      cerrarModal("modalCategoria");
+      renderAll();
+      showToast("Categoría guardada");
+    }
+
+    function toggleCocinaCat(id) {
+      const c = S.cats.find((x) => x.id === id);
+      if (!c) return;
+      c.cocina = !c.cocina;
+      pushCategorias();
+      renderAll();
+    }
+
+    function eliminarCategoria(id) {
+      const enUso = S.prods.some((p) => p.cat === id);
+      if (enUso) return showToast("Hay productos usando esta categoría. Cámbialos primero.");
+      pedirConfirmacion("Eliminar categoría", "¿Seguro que deseas eliminar esta categoría?", () => {
+        S.cats = S.cats.filter((c) => c.id !== id);
+        pushCategorias();
+        renderAll();
+        showToast("Categoría eliminada");
+      });
+    }
+
+    function abrirModalProducto(id = "") {
+      const p = id ? S.prods.find((x) => x.id === id) : null;
+      document.getElementById("modalProdTitulo").textContent = p ? "Editar Producto" : "Nuevo Producto";
+      document.getElementById("prodEditId").value = p ? p.id : "";
+      document.getElementById("inputProdNombre").value = p ? p.nombre : "";
+      document.getElementById("inputProdPrecio").value = p ? p.precio : "";
+      document.getElementById("inputProdStock").value = p ? p.stock : 0;
+      document.getElementById("inputProdUndCaja").value = p ? (p.undCaja || 24) : 24;
+
+      const sel = document.getElementById("inputProdCat");
+      sel.innerHTML = S.cats.map((c) => `<option value="${c.id}">${c.nombre}</option>`).join("");
+      if (p) sel.value = p.cat;
+      abrirModal("modalProducto");
+    }
+
+    function guardarProducto() {
+      const id = document.getElementById("prodEditId").value;
+      const nombre = document.getElementById("inputProdNombre").value.trim();
+      const precio = Number(document.getElementById("inputProdPrecio").value) || 0;
+      const cat = document.getElementById("inputProdCat").value;
+      const stock = Number(document.getElementById("inputProdStock").value) || 0;
+      const undCaja = Math.max(1, Number(document.getElementById("inputProdUndCaja").value) || 1);
+      if (!nombre) return showToast("Escribe el nombre del producto");
+
+      if (id) {
+        const p = S.prods.find((x) => x.id === id);
+        if (p) { p.nombre = nombre; p.precio = precio; p.cat = cat; p.stock = stock; p.undCaja = undCaja; }
+      } else {
+        S.prods.push({ id: uid("p"), nombre, precio, cat, stock, undCaja });
+      }
+      pushCatalogo();
+      cerrarModal("modalProducto");
+      renderAll();
+      showToast("Producto guardado en vivo");
+    }
+
+    function eliminarProducto(id) {
+      pedirConfirmacion("Eliminar producto", "¿Seguro que deseas eliminar este producto del catálogo?", () => {
+        S.prods = S.prods.filter((p) => p.id !== id);
+        pushCatalogo();
+        renderAll();
+        showToast("Producto eliminado");
+      });
+    }
+
+    // ======================================================================
+    // INVENTARIO (CAJAS + UNIDADES)
+    // ======================================================================
+    function renderInventario() {
+      document.getElementById("tablaInventario").innerHTML = S.prods.map((p) => {
+        const undCaja = Math.max(1, Number(p.undCaja) || 1);
+        const stock = Math.max(0, Number(p.stock) || 0);
+        const cajas = Math.floor(stock / undCaja);
+        const sueltas = stock % undCaja;
+        return `
+          <tr class="hover:bg-gray-900/50">
+            <td class="py-2.5 pr-3 font-semibold text-white">${p.nombre}</td>
+            <td class="py-2.5 pr-3 text-gray-400">${getCatNombre(p.cat)}</td>
+            <td class="py-2.5 pr-3 text-center">
+              <input type="number" min="1" value="${undCaja}" onchange="actualizarUndCaja('${p.id}', this.value)" class="w-16 bg-gray-900 border border-gray-700 rounded-lg px-2 py-1 text-center text-xs text-white" />
+            </td>
+            <td class="py-2.5 pr-3 text-center">
+              <input type="number" min="0" value="${cajas}" onchange="actualizarStockPorCajas('${p.id}', this.value, ${sueltas})" class="w-16 bg-gray-900 border border-gray-700 rounded-lg px-2 py-1 text-center text-xs text-white" />
+            </td>
+            <td class="py-2.5 pr-3 text-center">
+              <input type="number" min="0" value="${sueltas}" onchange="actualizarStockPorCajas('${p.id}', ${cajas}, this.value)" class="w-16 bg-gray-900 border border-gray-700 rounded-lg px-2 py-1 text-center text-xs text-white" />
+            </td>
+            <td class="py-2.5 text-right font-extrabold text-amber-400">${stock}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function actualizarUndCaja(prodId, val) {
+      const p = S.prods.find((x) => x.id === prodId);
+      if (!p) return;
+      p.undCaja = Math.max(1, Number(val) || 1);
+      pushCatalogo();
+      renderInventario();
+    }
+
+    function actualizarStockPorCajas(prodId, cajas, sueltas) {
+      const p = S.prods.find((x) => x.id === prodId);
+      if (!p) return;
+      const undCaja = Math.max(1, Number(p.undCaja) || 1);
+      p.stock = (Math.max(0, Number(cajas) || 0) * undCaja) + Math.max(0, Number(sueltas) || 0);
+      pushCatalogo();
+      renderInventario();
+      showToast("Stock actualizado");
+    }
+
+    function descargarCSV(nombreArchivo, filas) {
+      const csv = filas.map((f) => f.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = nombreArchivo;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportarInventarioCSV() {
+      const filas = [["Producto", "Categoria", "UndPorCaja", "Cajas", "Sueltas", "TotalUnidades"]];
+      S.prods.forEach((p) => {
+        const u = Math.max(1, Number(p.undCaja) || 1);
+        const s = Math.max(0, Number(p.stock) || 0);
+        filas.push([p.nombre, getCatNombre(p.cat), u, Math.floor(s / u), s % u, s]);
+      });
+      descargarCSV(`inventario-${CONFIG.barId}.csv`, filas);
+      showToast("Inventario exportado a CSV");
+    }
+
+    function compartirInventarioWhatsApp() {
+      let txt = `*INVENTARIO - ${CONFIG.nombre}*\n`;
+      S.prods.forEach((p) => {
+        const u = Math.max(1, Number(p.undCaja) || 1);
+        const s = Math.max(0, Number(p.stock) || 0);
+        txt += `• ${p.nombre}: ${Math.floor(s / u)} cj + ${s % u} und (Total: ${s})\n`;
+      });
+      window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank");
+    }
+
+    // ======================================================================
+    // CAJA Y CIERRE DE TURNO
+    // ======================================================================
+    function renderCaja() {
+      const efectivo = S.ventas.reduce((a, v) => a + (Number(v.efectivo) || 0), 0);
+      const tarjeta = S.ventas.reduce((a, v) => a + (Number(v.tarjeta) || 0), 0);
+      const propinas = S.ventas.reduce((a, v) => a + (Number(v.propina) || 0), 0);
+      const abonos = S.ventas.filter((v) => v.tipo === "Abono parcial").reduce((a, v) => a + (Number(v.efectivo) || 0) + (Number(v.tarjeta) || 0), 0);
+      const total = efectivo + tarjeta;
+
+      document.getElementById("cajaTotalVentas").textContent = fmt(total);
+      document.getElementById("cajaTotalEfectivo").textContent = fmt(efectivo);
+      document.getElementById("cajaTotalTarjeta").textContent = fmt(tarjeta);
+      document.getElementById("cajaTotalPropinas").textContent = fmt(propinas);
+      document.getElementById("cajaTotalAbonos").textContent = fmt(abonos);
+
+      document.getElementById("tablaCaja").innerHTML = S.ventas.length
+        ? S.ventas.map((v) => `
+            <tr class="hover:bg-gray-900/50">
+              <td class="py-2 pr-3 text-gray-400">${v.hora}</td>
+              <td class="py-2 pr-3 font-semibold text-white">${v.mesa}</td>
+              <td class="py-2 pr-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${v.tipo === "Abono parcial" ? "bg-sky-500/20 text-sky-400" : "bg-emerald-500/20 text-emerald-400"}">${v.tipo}</span></td>
+              <td class="py-2 pr-3 text-gray-300 max-w-xs truncate">${v.detalle}</td>
+              <td class="py-2 pr-3 text-right text-emerald-400">${fmt(v.efectivo)}</td>
+              <td class="py-2 pr-3 text-right text-sky-400">${fmt(v.tarjeta)}</td>
+              <td class="py-2 pr-3 text-right text-purple-400">${fmt(v.propina)}</td>
+              <td class="py-2 text-right font-bold text-amber-400">${fmt((Number(v.efectivo) || 0) + (Number(v.tarjeta) || 0))}</td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="8" class="py-6 text-center text-gray-500">Aún no hay cobros en este turno.</td></tr>`;
+    }
+
+    function exportarCajaCSV() {
+      const filas = [["Hora", "Mesa", "Tipo", "Detalle", "Efectivo", "Tarjeta", "Propina", "Total"]];
+      S.ventas.forEach((v) => {
+        filas.push([v.hora, v.mesa, v.tipo, v.detalle, v.efectivo, v.tarjeta, v.propina, (Number(v.efectivo) || 0) + (Number(v.tarjeta) || 0)]);
+      });
+      descargarCSV(`caja-${CONFIG.barId}.csv`, filas);
+      showToast("Caja exportada a CSV");
+    }
+
+    function compartirResumenCajaWhatsApp() {
+      const efectivo = S.ventas.reduce((a, v) => a + (Number(v.efectivo) || 0), 0);
+      const tarjeta = S.ventas.reduce((a, v) => a + (Number(v.tarjeta) || 0), 0);
+      const propinas = S.ventas.reduce((a, v) => a + (Number(v.propina) || 0), 0);
+      const abonos = S.ventas.filter((v) => v.tipo === "Abono parcial").reduce((a, v) => a + (Number(v.efectivo) || 0) + (Number(v.tarjeta) || 0), 0);
+      const total = efectivo + tarjeta;
+
+      let txt = `*CIERRE DE TURNO - ${CONFIG.nombre}*\n`;
+      txt += `Fecha: ${new Date().toLocaleDateString("es-NI")}\n`;
+      txt += `----------------------------\n`;
+      txt += `Total Ventas: ${fmt(total)}\n`;
+      txt += `Efectivo:     ${fmt(efectivo)}\n`;
+      txt += `Tarjeta:      ${fmt(tarjeta)}\n`;
+      txt += `Propinas:     ${fmt(propinas)}\n`;
+      txt += `Abonos parc.: ${fmt(abonos)}\n`;
+      txt += `Cobros reg.:  ${S.ventas.length}\n`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank");
+    }
+
+    function abrirModalCierreTurno() {
+      pedirConfirmacion(
+        "Cierre de turno",
+        "Se descargará el CSV del turno y se limpiará el historial de cobros (tu catálogo, categorías e inventario se conservan). ¿Deseas continuar?",
+        () => {
+          exportarCajaCSV();
+          S.ventas = [];
+          pushCaja();
+          renderAll();
+          showToast("Turno cerrado correctamente");
+        }
+      );
+    }
+
+    // ======================================================================
+    // ARRANQUE DE LA APLICACIÓN
+    // ======================================================================
+    window.addEventListener("DOMContentLoaded", () => {
+      document.title = `${CONFIG.nombre} · POS`;
+      document.getElementById("appBarName").textContent = CONFIG.nombre;
+      S = loadState();
+      renderAll();
+      iniciarFirebase();
+    });
+  </script>
+</body>
+</html>
