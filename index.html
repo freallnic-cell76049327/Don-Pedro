@@ -1086,16 +1086,7 @@ if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", conectarCatalogoEnVivo);
 } else {
   conectarCatalogoEnVivo();
-} 
-   // Inicializar Firebase y Firestore
-  firebase.initializeApp(firebaseConfig);
-  const db = firebase.firestore();
-  const refCatalogo = db.collection("bares").doc("don-pedro").collection("datos").doc("catalogo");
-  console.log("Firebase conectado a pos-bares-nicaragua");
-</script>
-</body>
-</html>
-// Referencias en Firestore para Don Pedro
+} // Referencias en Firestore para Don Pedro
 const refMesas = db.collection("bares").doc("don-pedro").collection("datos").doc("mesas");
 const refCaja  = db.collection("bares").doc("don-pedro").collection("datos").doc("caja");
 
@@ -1137,3 +1128,12 @@ function conectarMesasYCajaEnVivo() {
     }
   });
 }
+
+   // Inicializar Firebase y Firestore
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.firestore();
+  const refCatalogo = db.collection("bares").doc("don-pedro").collection("datos").doc("catalogo");
+  console.log("Firebase conectado a pos-bares-nicaragua");
+</script>
+</body>
+</html>
