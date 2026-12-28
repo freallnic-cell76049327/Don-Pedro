@@ -1086,7 +1086,19 @@ if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", conectarCatalogoEnVivo);
 } else {
   conectarCatalogoEnVivo();
-} // Referencias en Firestore para Don Pedro
+  
+} function iniciarSincronizacion() {
+  conectarCatalogoEnVivo();
+  conectarMesasYCajaEnVivo();
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", iniciarSincronizacion);
+} else {
+  iniciarSincronizacion();
+}
+  
+  // Referencias en Firestore para Don Pedro
 const refMesas = db.collection("bares").doc("don-pedro").collection("datos").doc("mesas");
 const refCaja  = db.collection("bares").doc("don-pedro").collection("datos").doc("caja");
 
