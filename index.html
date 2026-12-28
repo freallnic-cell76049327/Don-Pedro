@@ -1095,3 +1095,45 @@ if (document.readyState === "loading") {
 </script>
 </body>
 </html>
+// Referencias en Firestore para Don Pedro
+const refMesas = db.collection("bares").doc("don-pedro").collection("datos").doc("mesas");
+const refCaja  = db.collection("bares").doc("don-pedro").collection("datos").doc("caja");
+
+// Guardar mesas y pedidos en la nube
+function guardarMesasEnNube(listaMesas) {
+  refMesas.set({
+    mesas: listaMesas,
+    actualizado: new Date().toISOString()
+  }).catch((err) => console.error("Error guardando mesas:", err));
+}
+
+// Guardar caja/ventas en la nube
+function guardarCajaEnNube(datosCaja) {
+  refCaja.set({
+    caja: datosCaja,
+    actualizado: new Date().toISOString()
+  }).catch((err) => console.error("Error guardando caja:", err));
+}
+
+// Escuchar mesas y caja en tiempo real
+function conectarMesasYCajaEnVivo() {
+  refMesas.onSnapshot((doc) => {
+    if (doc.exists && Array.isArray(doc.data().mesas)) {
+      var s = loadState();
+      s.mesas = doc.data().mesas;
+      localStorage.setItem(CONFIG.key, JSON.stringify(s));
+      if (typeof S !== "undefined") { S.mesas = doc.data().mesas; }
+      if (typeof render === "function") { render(); }
+    }
+  });
+
+  refCaja.onSnapshot((doc) => {
+    if (doc.exists && doc.data().caja !== undefined) {
+      var s = loadState();
+      s.ventas = doc.data().caja;
+      localStorage.setItem(CONFIG.key, JSON.stringify(s));
+      if (typeof S !== "undefined") { S.ventas = doc.data().caja; }
+      if (typeof render === "function") { render(); }
+    }
+  });
+}
