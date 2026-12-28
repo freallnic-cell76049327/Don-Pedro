@@ -110,8 +110,9 @@ body{background:#fff;color:#000}
 .c-palmas{font-size:7px;margin-top:1px;line-height:1}
 
 </style>
-  
+
 </head>
+<body>
   <div class="fab-wrap noprint"> 
   <div class="fab-menu" id="fabMenu"> 
     <button class="fab-item" id="fabFiltro" onclick="fabAccion('abiertas')">Solo abiertas</button>
@@ -128,13 +129,8 @@ body{background:#fff;color:#000}
       </div>
       </div>
     </button>
-      </div>
-  
-<body>
+  </div>
   <div class="wrap" id="app"></div>
-    </div>
-  </button>
-</div>
 <nav class="nav noprint" id="nav">
 <button data-v="mesas" class="on" onclick="go('mesas')">Mesas</button>
 <button data-v="conteo" onclick="go('conteo')">Conteo</button>
@@ -220,7 +216,10 @@ var VIEW = 'mesas', CUR_MESA = null, CUR_CAT = 'nac', LASTK = [];
 var PROP_ON = false, PROP_PCT = 10; SOLO_ABIERTAS = false;
 
 function save(){ localStorage.setItem(CONFIG.key, JSON.stringify(S)); 
-  guardarCatalogoEnNube(S.prods); }
+  if(typeof guardarCatalogoEnNube === 'function') guardarCatalogoEnNube(S.prods);
+  if(typeof guardarMesasEnNube === 'function') guardarMesasEnNube(S.mesas);
+  if(typeof guardarCajaEnNube === 'function') guardarCajaEnNube(S.ventas);
+}
 function fmt(n){ return 'C$' + Math.round(n||0).toLocaleString('es-NI'); }
 function num(n){ return Math.round(n||0).toLocaleString('es-NI'); }
 function getP(id){ return S.prods.find(function(p){return p.id===id}); }
@@ -1049,6 +1048,7 @@ function fabIrCaja(){
 
 // 1. SUBIR / GUARDAR el catálogo en Firebase
 function guardarCatalogoEnNube(listaProductos) {
+  if(!refCatalogo) return;
   refCatalogo.set({
     prods: listaProductos,
     actualizado: new Date().toISOString()
@@ -1063,6 +1063,7 @@ function guardarCatalogoEnNube(listaProductos) {
 
  // Escuchar cambios del catálogo desde Firebase y forzar actualización en el cel
 function conectarCatalogoEnVivo() {
+  if(!refCatalogo) return;
   refCatalogo.onSnapshot((doc) => {
     if (doc.exists && Array.isArray(doc.data().prods)) {
       const prodsNube = doc.data().prods;
@@ -1081,29 +1082,28 @@ function conectarCatalogoEnVivo() {
   });
 }
 
-// Esperar a que la página y la variable S ya estén listas
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", conectarCatalogoEnVivo);
-} else {
-  conectarCatalogoEnVivo();
-  
-} function iniciarSincronizacion() {
-  conectarCatalogoEnVivo();
-  conectarMesasYCajaEnVivo();
-}
+var db = null;
+var refCatalogo = null;
+var refMesas = null;
+var refCaja = null;
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", iniciarSincronizacion);
-} else {
-  iniciarSincronizacion();
+// Inicializar Firebase y Firestore
+if(typeof firebase !== "undefined"){
+  try{
+    firebase.initializeApp(firebaseConfig);
+    db = firebase.firestore();
+    refCatalogo = db.collection("bares").doc("don-pedro").collection("datos").doc("catalogo");
+    refMesas = db.collection("bares").doc("don-pedro").collection("datos").doc("mesas");
+    refCaja = db.collection("bares").doc("don-pedro").collection("datos").doc("caja");
+    console.log("Firebase conectado a pos-bares-nicaragua");
+  }catch(error){
+    console.error("Error inicializando Firebase:", error);
+  }
 }
-  
-  // Referencias en Firestore para Don Pedro
-const refMesas = db.collection("bares").doc("don-pedro").collection("datos").doc("mesas");
-const refCaja  = db.collection("bares").doc("don-pedro").collection("datos").doc("caja");
 
 // Guardar mesas y pedidos en la nube
 function guardarMesasEnNube(listaMesas) {
+  if(!refMesas) return;
   refMesas.set({
     mesas: listaMesas,
     actualizado: new Date().toISOString()
@@ -1112,6 +1112,7 @@ function guardarMesasEnNube(listaMesas) {
 
 // Guardar caja/ventas en la nube
 function guardarCajaEnNube(datosCaja) {
+  if(!refCaja) return;
   refCaja.set({
     caja: datosCaja,
     actualizado: new Date().toISOString()
@@ -1120,6 +1121,7 @@ function guardarCajaEnNube(datosCaja) {
 
 // Escuchar mesas y caja en tiempo real
 function conectarMesasYCajaEnVivo() {
+  if(!refMesas || !refCaja) return;
   refMesas.onSnapshot((doc) => {
     if (doc.exists && Array.isArray(doc.data().mesas)) {
       var s = loadState();
@@ -1141,11 +1143,16 @@ function conectarMesasYCajaEnVivo() {
   });
 }
 
-   // Inicializar Firebase y Firestore
-  firebase.initializeApp(firebaseConfig);
-  const db = firebase.firestore();
-  const refCatalogo = db.collection("bares").doc("don-pedro").collection("datos").doc("catalogo");
-  console.log("Firebase conectado a pos-bares-nicaragua");
+function iniciarSincronizacion() {
+  if(refCatalogo) conectarCatalogoEnVivo();
+  if(refMesas && refCaja) conectarMesasYCajaEnVivo();
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", iniciarSincronizacion);
+} else {
+  iniciarSincronizacion();
+}
 </script>
 </body>
 </html>
